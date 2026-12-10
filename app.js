@@ -391,7 +391,7 @@ function setStep(n, save = true) {
     b.classList.toggle('on', custom ? b.dataset.step === 'custom' : Number(b.dataset.step) === n);
   });
   $('customStep').textContent = custom ? '#' + n : '#';
-  $('stepVal').textContent = $('stepBtnVal').textContent = fmtInt(n);
+  $('stepVal').textContent = $('stepBtnVal').textContent = $('stepPopVal').textContent = fmtInt(n);
   $('stepSlider').value = String(nearestSlide(n));
   if (save) store('fw.step', String(n));
   updateHint();
@@ -409,6 +409,21 @@ function togglePanel(btn, el, cls) {
   el.classList.toggle(cls, open);
   btn.setAttribute('aria-expanded', String(open));
 }
+// pop-up menus (Step on PC, Keep best/few/some/many): one open at a time, closes on a click outside
+function closePops(except) {
+  document.querySelectorAll('.pop.open').forEach((p) => {
+    if (p === except) return;
+    p.classList.remove('open');
+    p.querySelector(':scope > button').setAttribute('aria-expanded', 'false');
+  });
+}
+document.querySelectorAll('.pop > button').forEach((btn) => btn.addEventListener('click', () => {
+  const pop = btn.parentElement;
+  closePops(pop);
+  togglePanel(btn, pop, 'open');
+}));
+document.addEventListener('pointerdown', (e) => { if (!e.target.closest('.pop')) closePops(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePops(); });
 $('stepBtn').addEventListener('click', () => togglePanel($('stepBtn'), $('stepBox'), 'open'));
 $('moreBtn').addEventListener('click', () => togglePanel($('moreBtn'), $('sharpBox'), 'more'));
 $('capsToggle').addEventListener('click', () => togglePanel($('capsToggle'), $('caps'), 'open'));
@@ -418,6 +433,7 @@ function updateHint() {
 $('stepSeg').addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b) return;
+  closePops();
   if (b.dataset.step === 'custom') openStepDialog();
   else setStep(b.dataset.step);
 });
@@ -868,6 +884,7 @@ const SH = {
   vid: null,
   scores: null,               // Float32Array, one score per frame, NaN = not scored yet
   range: { a: null, b: null },// range start / end frame (null = video start / end)
+  picking: false,             // Select range was clicked once: the next click sets the end
   marks: false,               // show sharp marks on the timeline and snap to them
   pick: 'some',               // few | some | many
   peaks: [],                  // [{ f, r }] sharp frames in the range, sorted by frame (r = how much sharper than its neighbours)
@@ -883,7 +900,7 @@ const setMsg = (t) => { $('sharpMsg').textContent = t; };
 const curFrame = () => (S.playing ? S.shown : S.cur);
 
 function resetSharp() {
-  SH.vid = null; SH.scores = null; SH.range = { a: null, b: null };
+  SH.vid = null; SH.scores = null; SH.range = { a: null, b: null }; SH.picking = false;
   SH.peaks = []; SH.near = null; SH.marks = false; SH.swept = null;
   setMsg(''); drawStrip(); renderSharp(); updateSharpUI();
 }
@@ -1195,15 +1212,22 @@ $('sharpBtn').addEventListener('click', sharpestNearby);
 function setRange(which) {
   if (!S.ready) return;
   stopScan();
-  if (which === 'x') SH.range = { a: null, b: null };
-  else {
+  if (which === 'sel') {
+    // first click sets the start, second click sets the end
+    if (!SH.picking) { SH.range = { a: curFrame(), b: null }; SH.picking = true; }
+    else { SH.picking = false; which = 'b'; }
+  }
+  if (which === 'x') { SH.range = { a: null, b: null }; SH.picking = false; }
+  else if (which !== 'sel') {
+    if (which === 'a') SH.picking = false;
     SH.range[which] = curFrame();
     const { a, b } = SH.range;
     if (a != null && b != null && b < a) SH.range = { a: b, b: a };
   }
   computePeaks(); renderSharp(); updateSharpUI();
   const { a, b } = SH.range;
-  if (a == null && b == null) setMsg('Range cleared: whole video');
+  if (SH.picking) setMsg(`Start F ${fmtInt(a)}. Go to the end and tap Select range again`);
+  else if (a == null && b == null) setMsg('Range cleared: whole video');
   else setMsg(`Range F ${fmtInt(a == null ? 0 : a)} – ${fmtInt(b == null ? lastFrame() : b)}`);
 }
 $('rangeSeg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setRange(b.dataset.r); });
@@ -1330,7 +1354,7 @@ function setPick(p, save = true) {
   computePeaks(); renderSharp(); updateSharpUI();
   if (save && SH.scores) setMsg(peakMsg());
 }
-$('pickSeg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setPick(b.dataset.pick); });
+$('pickSeg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { setPick(b.dataset.pick); closePops(); } });
 
 // --- 4. Capture every sharp frame in the range ---
 async function captureSharp() {
@@ -1371,9 +1395,13 @@ function updateSharpUI() {
   document.querySelectorAll('#rangeSeg button').forEach((b) => {
     b.disabled = !on;
     const r = b.dataset.r;
-    b.classList.toggle('on', r !== 'x' && SH.range[r] != null);
-    if (r === 'a') b.textContent = SH.range.a != null ? `[ ${fmtInt(SH.range.a)}` : '[ Start';
-    if (r === 'b') b.textContent = SH.range.b != null ? `${fmtInt(SH.range.b)} ]` : 'End ]';
+    if (r !== 'sel') return;
+    const { a: ra, b: rb } = SH.range;
+    b.classList.toggle('on', ra != null || rb != null);
+    b.classList.toggle('picking', SH.picking);
+    b.textContent = SH.picking ? `F ${fmtInt(ra)} → set end`
+      : ra != null || rb != null ? `F ${fmtInt(ra == null ? 0 : ra)} – ${fmtInt(rb == null ? lastFrame() : rb)}`
+      : 'Select range';
   });
   const fb = $('findBtn');
   fb.disabled = !on || (job && job.kind !== 'find' && job.kind !== 'cap');
@@ -1383,6 +1411,8 @@ function updateSharpUI() {
   $('marksBtn').disabled = !on || !!job;
   $('marksBtn').classList.toggle('on', SH.marks);
   document.querySelectorAll('#pickSeg button').forEach((b) => { b.disabled = !on; b.classList.toggle('on', b.dataset.pick === SH.pick); });
+  $('pickPopVal').textContent = SH.pick[0].toUpperCase() + SH.pick.slice(1);
+  $('pickPopBtn').disabled = !on;
   const cb = $('capSharpBtn');
   if (job && job.kind === 'cap') { cb.textContent = 'Stop'; cb.disabled = false; }
   else {

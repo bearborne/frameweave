@@ -109,6 +109,16 @@ svg{display:block}
 #stepBtn b{font-weight:700;color:var(--text)}
 #stepBtn[aria-expanded="true"],#moreBtn[aria-expanded="true"]{background:var(--line)}
 .smsg:empty{display:none}
+/* pop-up menus: open upward from their button */
+.pop{position:relative;display:flex}
+.pop .popmenu{display:none;position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);z-index:20;
+  padding:6px;background:var(--raise);border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.45)}
+.pop.open .popmenu{display:block}
+.pop > button[aria-expanded="true"]{background:var(--line)}
+.pop > button b{font-weight:700;color:var(--text)}
+.caret{font-size:9px;opacity:.7}
+.seg.range button.picking{background:var(--accent);color:#fff}
+#sharpBtn{height:42px;width:62px;padding:0 4px;flex-direction:column;gap:2px;font-size:10.5px;line-height:1.1;white-space:normal;text-align:center}
 .stepbox{display:none}
 .stepbox.open{display:flex}
 .stepslide{display:flex;align-items:center;gap:10px;width:100%;max-width:420px}
@@ -194,7 +204,7 @@ dialog input:focus{outline:1px solid var(--text)}
   .round.big{width:50px;height:50px}
   .shutter{width:66px;height:66px}
   .shutter b{width:50px;height:50px}
-  .spacer{width:42px}
+  #sharpBtn{width:auto;padding:0 12px;flex-direction:row;gap:5px;font-size:12px;white-space:nowrap}
   .stepbox{justify-content:flex-end;padding:0}
   .sharpbox{padding:8px 0 0}
   .hint{grid-area:hint;text-align:center;font-size:11px;color:var(--dim);margin-top:4px}
@@ -228,3 +238,4 @@ dialog input:focus{outline:1px solid var(--text)}
   #videoWrap{flex:none;height:78vh}
 }
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01s!important;transition:none!important}}
+#stepPop .popmenu{left:auto;right:0;transform:none}
