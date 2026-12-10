@@ -391,9 +391,27 @@ function setStep(n, save = true) {
     b.classList.toggle('on', custom ? b.dataset.step === 'custom' : Number(b.dataset.step) === n);
   });
   $('customStep').textContent = custom ? '#' + n : '#';
+  $('stepVal').textContent = $('stepBtnVal').textContent = fmtInt(n);
+  $('stepSlider').value = String(nearestSlide(n));
   if (save) store('fw.step', String(n));
   updateHint();
 }
+// phone: "Step" button opens a slider
+const SLIDE = [1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 24, 30, 45, 60, 90, 120, 240];
+function nearestSlide(n) {
+  let k = 0;
+  SLIDE.forEach((v, i) => { if (Math.abs(v - n) < Math.abs(SLIDE[k] - n)) k = i; });
+  return k;
+}
+$('stepSlider').addEventListener('input', (e) => setStep(SLIDE[Number(e.target.value)] || 1));
+function togglePanel(btn, el, cls) {
+  const open = !el.classList.contains(cls);
+  el.classList.toggle(cls, open);
+  btn.setAttribute('aria-expanded', String(open));
+}
+$('stepBtn').addEventListener('click', () => togglePanel($('stepBtn'), $('stepBox'), 'open'));
+$('moreBtn').addEventListener('click', () => togglePanel($('moreBtn'), $('sharpBox'), 'more'));
+$('capsToggle').addEventListener('click', () => togglePanel($('capsToggle'), $('caps'), 'open'));
 function updateHint() {
   $('hint').textContent = `Tap ← → to step ${fmtInt(S.step)} frame${S.step === 1 ? '' : 's'} · hold to keep stepping`;
 }
@@ -842,7 +860,7 @@ async function shareFiles(files, ids) {
 }
 
 // ---------- sharpness: "Sharpest nearby", range, sharp marks, capture sharp ----------
-// How sharpness is measured: shrink the frame to 480 px wide, make it grey, and compare every pixel
+// How sharpness is measured: shrink the frame to 320 px wide, make it grey, and compare every pixel
 // with its 4 neighbours (a "Laplacian"). Crisp edges give big differences, blur gives small ones.
 // The score is how much those differences vary. Scores only mean something next to nearby frames
 // of the same shot, so every decision below compares a frame with its neighbours, never across the video.
@@ -856,10 +874,9 @@ const SH = {
   near: null,                 // last "Sharpest nearby" window { vid, a, b, best, center }
   job: null,                  // running scan or batch capture { kind, stop, muted, rate }
 };
-const PICK = { few: 1.3, some: 1.12, many: 1.0 }; // how much sharper than the neighbourhood a mark must be
+const PICK = { best: 1.0, few: 1.3, some: 1.12, many: 1.0 }; // how much sharper than the neighbourhood a mark must be
 const TOP_RATIO = 1.3;        // marks at least this much sharper are drawn brighter
 const SNAP_PX = 12;           // scrubbing this close to a mark snaps onto it
-const SCAN_FPS = 60;          // play speed while scanning: about this many frames per second
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const isNum = (v) => v === v; // false for NaN
 const setMsg = (t) => { $('sharpMsg').textContent = t; };
@@ -867,7 +884,7 @@ const curFrame = () => (S.playing ? S.shown : S.cur);
 
 function resetSharp() {
   SH.vid = null; SH.scores = null; SH.range = { a: null, b: null };
-  SH.peaks = []; SH.near = null; SH.marks = false;
+  SH.peaks = []; SH.near = null; SH.marks = false; SH.swept = null;
   setMsg(''); drawStrip(); renderSharp(); updateSharpUI();
 }
 function sharpScores() {
@@ -888,7 +905,7 @@ let scoreCv = null, scoreCtx = null, scoreY = null;
 function scoreNow() {
   const w = video.videoWidth, h = video.videoHeight;
   if (!w || !h || video.readyState < 2) return NaN;
-  const cw = Math.min(w, 480), ch = Math.max(3, Math.round((cw * h) / w));
+  const cw = Math.min(w, 320), ch = Math.max(3, Math.round((cw * h) / w));
   if (!scoreCv) scoreCv = document.createElement('canvas');
   if (scoreCv.width !== cw || scoreCv.height !== ch || !scoreCtx) {
     scoreCv.width = cw; scoreCv.height = ch;
@@ -961,68 +978,152 @@ function stopScan() {
   updateSharpUI();
 }
 
-// Score every frame from a to b. Plays through first (fast, uses each painted frame),
-// then fills any frames that were skipped by seeking to them one by one.
-async function scanFrames(job, a, b, label) {
+// Score frames from a to b.
+// Fast way (long ranges): play the video muted at high speed and score whatever frames the
+// browser paints ("skim"). Phones drop many frames at high speed, so a second step ("refine")
+// seeks only to the unscored frames right next to each likely sharp spot. Frames far from any
+// sharp spot are never visited, so a long video costs one fast play-through plus a few seeks.
+// full = true scores every frame (used by "Sharpest nearby", which only looks at ~1 second).
+// Skim speed adjusts itself: it speeds up while every frame gets scored and slows down when
+// the device starts skipping frames, so it runs as fast as this device can without missing much.
+const SKIM_MIN = 0.5, SKIM_MAX = 8;
+let skimRate = 2;             // remembered between scans: the last speed that worked on this device
+const REFINE_MAX = 600;       // most frames the refine step may seek to
+const FILL_ALL_MAX = 400;     // if this few frames were skipped, check every one of them
+function sweptArr() {
+  if (!SH.swept || SH.swept.length !== S.frames || SH.sweptVid !== S.vid) { SH.swept = new Uint8Array(S.frames); SH.sweptVid = S.vid; }
+  return SH.swept;
+}
+async function scanFrames(job, a, b, label, full = false) {
   const scores = sharpScores();
-  const total = b - a + 1;
-  let done = 0;
-  for (let i = a; i <= b; i++) if (isNum(scores[i])) done++;
-  let lastShown = -1;
-  const progress = () => {
-    const pct = Math.floor((done / total) * 100);
-    if (pct !== lastShown) { lastShown = pct; setMsg(`${label} ${pct}%`); if (job.kind === 'find') $('findBtn').lastChild.nodeValue = `Stop ${pct}%`; }
+  const swept = sweptArr();
+  const put = (f, v) => { if (f >= a && f <= b && isNum(v) && !isNum(scores[f])) scores[f] = v; };
+  let shown = -1;
+  const progress = (pct, txt = label) => {
+    pct = clamp(Math.floor(pct), 0, 100);
+    if (pct === shown) return;
+    shown = pct;
+    setMsg(`${txt} ${pct}%`);
+    if (job.kind === 'find' || job.kind === 'cap') setRunText(job, `Stop ${pct}%`);
   };
-  const put = (f, v) => {
-    if (f < a || f > b || !isNum(v) || isNum(scores[f])) return;
-    scores[f] = v; done++;
+
+  // --- seek to every frame (short ranges) ---
+  const seekAll = async (list, txt) => {
+    for (let k = 0; k < list.length; k++) {
+      if (job.stop) return false;
+      const i = list[k];
+      if (isNum(scores[i])) continue;
+      await seekWait(seekTimeFor(i)); await painted();
+      if (job.stop) return false;
+      const v = scoreNow();
+      put(frameAt(video.currentTime), v);
+      if (!isNum(scores[i])) put(i, isNum(v) ? v : 0); // landed one off (iPhone): close enough, never loop forever
+      progress(((k + 1) / list.length) * 100, txt);
+    }
+    return true;
   };
-  progress();
+  if (full || !hasRVFC || b - a < 24) {
+    const list = [];
+    for (let i = a; i <= b; i++) if (!isNum(scores[i])) list.push(i);
+    progress(0);
+    const ok = await seekAll(list, label);
+    if (ok) for (let i = a; i <= b; i++) swept[i] = 1;
+    return ok;
+  }
 
-  let first = a; while (first <= b && isNum(scores[first])) first++;
-  let last = b; while (last >= first && isNum(scores[last])) last--;
-  if (first > last) return true;
-
-  if (hasRVFC && last - first >= 8) {
-    await seekWait(seekTimeFor(first)); await painted();
-    if (job.stop) return false;
-    put(frameAt(video.currentTime), scoreNow());
+  // --- skim: fast muted play-through, picks up where an earlier (stopped) skim ended ---
+  let from = a; while (from <= b && swept[from]) from++;
+  if (from <= b) {
+    const span = b - a + 1;
+    let lastF = from;          // last frame we got a score for
+    progress(((from - a) / span) * 100);
     video.muted = true;
-    video.playbackRate = clamp(SCAN_FPS / S.fps, 0.25, 4);
-    await new Promise((res) => {
-      let over = false;
-      const fin = () => { if (over) return; over = true; video.removeEventListener('pause', fin); video.removeEventListener('ended', fin); res(); };
-      const cb = (now, meta) => {
-        if (over) return;
-        if (job.stop) return fin();
-        const f = frameAt(meta.mediaTime);
-        put(f, scoreNow());
-        progress();
-        if (f >= last) { video.pause(); return fin(); }
+    for (let tries = 0; tries < 6 && lastF < b && !job.stop; tries++) {
+      await seekWait(seekTimeFor(lastF)); await painted();
+      if (job.stop) break;
+      put(frameAt(video.currentTime), scoreNow());
+      video.playbackRate = skimRate;
+      const before = lastF;
+      let got = 0, fromF = lastF; // frames scored / where this measuring window started
+      await new Promise((res) => {
+        let over = false, idle = null;
+        const fin = () => {
+          if (over) return; over = true; clearTimeout(idle);
+          video.removeEventListener('pause', fin); video.removeEventListener('ended', fin); res();
+        };
+        // the phone can stall silently: if no frame arrives for 3 s, give up this run and restart from lastF
+        const watch = () => { clearTimeout(idle); idle = setTimeout(() => { try { video.pause(); } catch (e) { /* ignore */ } fin(); }, 3000); };
+        const cb = (now, meta) => {
+          if (over) return;
+          if (job.stop) return fin();
+          const f = frameAt(meta.mediaTime);
+          if (f >= lastF) {
+            for (let i = lastF; i <= Math.min(f, b); i++) swept[i] = 1;
+            lastF = Math.min(f, b);
+          }
+          put(f, scoreNow());
+          progress(((lastF - a) / span) * 100);
+          // every ~20 frames: how many were skipped? adjust speed
+          got++;
+          const moved = f - fromF;
+          if (moved >= 20) {
+            const missed = 1 - got / moved;
+            if (missed > 0.12) skimRate = Math.max(SKIM_MIN, skimRate * 0.75);
+            else if (missed < 0.03) skimRate = Math.min(SKIM_MAX, skimRate * 1.25);
+            if (Math.abs(video.playbackRate - skimRate) > 0.01) video.playbackRate = skimRate;
+            got = 0; fromF = f;
+          }
+          watch();
+          if (f >= b) { video.pause(); return fin(); }
+          video.requestVideoFrameCallback(cb);
+        };
+        video.addEventListener('pause', fin);
+        video.addEventListener('ended', fin);
         video.requestVideoFrameCallback(cb);
-      };
-      video.addEventListener('pause', fin);
-      video.addEventListener('ended', fin);
-      video.requestVideoFrameCallback(cb);
-      const p = video.play();
-      if (p && p.catch) p.catch(fin);
-    });
-    if (job.stop) return false;
-    video.pause();
+        watch();
+        const p = video.play();
+        if (p && p.catch) p.catch(fin);
+      });
+      if (!video.paused) video.pause();
+      if (video.ended || lastF >= b - 1) { for (let i = lastF; i <= b; i++) swept[i] = 1; lastF = b; }
+      if (lastF > before) tries = 0; // it moved: keep going as long as it moves
+    }
     video.playbackRate = job.rate;
+    if (job.stop) return false;
+    if (lastF < b) { job.note = 'Video stalled · press Find sharp to continue'; return false; }
   }
 
-  for (let i = first; i <= last; i++) {
-    if (job.stop) return false;
-    if (isNum(scores[i])) continue;
-    await seekWait(seekTimeFor(i)); await painted();
-    if (job.stop) return false;
-    const v = scoreNow();
-    put(frameAt(video.currentTime), v);
-    if (!isNum(scores[i])) put(i, isNum(v) ? v : 0); // landed one off (iPhone): close enough, and never loop forever
-    progress();
+  // --- refine: score the unscored neighbours of each likely sharp spot ---
+  const want = [];
+  const seen = new Set();
+  const R = Math.max(2, Math.round(S.fps / 10));
+  let i = a;
+  while (i <= b && want.length < REFINE_MAX) {
+    // walk scored frames; a local high point of the skim curve is a candidate
+    if (isNum(scores[i])) {
+      let p = i - 1; while (p >= a && !isNum(scores[p])) p--;
+      let n = i + 1; while (n <= b && !isNum(scores[n])) n++;
+      const hiL = p < a || scores[i] >= scores[p];
+      const hiR = n > b || scores[i] >= scores[n];
+      if (hiL && hiR && scores[i] > 1) {
+        const lo = Math.max(a, Math.max(p + 1, i - R)), hi = Math.min(b, Math.min(n - 1, i + R));
+        for (let j = lo; j <= hi; j++) if (!isNum(scores[j]) && !seen.has(j)) { seen.add(j); want.push(j); }
+      }
+      i = n;
+    } else i++;
   }
-  return true;
+  // when only a few frames were skipped in total, just check all of them
+  const gaps = [];
+  for (let j = a; j <= b && gaps.length <= FILL_ALL_MAX; j++) if (!isNum(scores[j])) gaps.push(j);
+  if (gaps.length <= FILL_ALL_MAX) { want.length = 0; want.push(...gaps); }
+  if (!want.length) return true;
+  want.sort((x, y) => x - y);
+  return seekAll(want, 'Refining');
+}
+// Shows "Stop 45%" on whichever button is running the job.
+function setRunText(job, t) {
+  const el = job.kind === 'cap' ? $('capSharpBtn') : $('findBtn');
+  el.textContent = t;
 }
 
 // --- 1. Sharpest nearby ---
@@ -1033,7 +1134,7 @@ async function sharpestNearby() {
   const R = Math.max(3, Math.round(S.fps / 2)); // half a second each side
   const a = clamp(center - R, 0, lastFrame()), b = clamp(center + R, 0, lastFrame());
   const job = startJob('near');
-  const ok = await scanFrames(job, a, b, 'Checking');
+  const ok = await scanFrames(job, a, b, 'Checking', true);
   endJob(job);
   if (!ok) return;
   const s = SH.scores;
@@ -1130,8 +1231,19 @@ function computePeaks() {
     for (let j = Math.max(0, i - M); j <= Math.min(s.length - 1, i + M); j++) if (isNum(s[j])) buf.push(s[j]);
     buf.sort((x, y) => x - y);
     const r = v / buf[buf.length >> 1];
-    if (r >= T) SH.peaks.push({ f: i, r });
+    if (r >= T) SH.peaks.push({ f: i, r, v });
   }
+  if (SH.pick === 'best' && SH.peaks.length > 1) {
+    // only the single sharpest frame in the range
+    SH.peaks = [SH.peaks.reduce((m, p) => (p.v > m.v ? p : m))];
+  }
+}
+// true when the whole range has been scanned
+function rangeScanned() {
+  if (!SH.swept || SH.sweptVid !== S.vid || SH.swept.length !== S.frames) return false;
+  const { a, b } = curRange();
+  for (let i = a; i <= b; i++) if (!SH.swept[i]) return false;
+  return true;
 }
 function renderSharp() {
   const band = $('tlRange');
@@ -1192,7 +1304,7 @@ async function findSharp() {
   if (ok) seekFrame(job.from); // go back to where you were
   endJob(job);
   computePeaks(); renderSharp(); updateSharpUI();
-  setMsg(ok ? peakMsg() : 'Stopped · ' + peakMsg());
+  setMsg(ok ? peakMsg() : (job.note || 'Stopped') + (SH.peaks.length ? ' · ' + peakMsg() : ''));
 }
 $('findBtn').addEventListener('click', findSharp);
 
@@ -1223,8 +1335,14 @@ $('pickSeg').addEventListener('click', (e) => { const b = e.target.closest('butt
 // --- 4. Capture every sharp frame in the range ---
 async function captureSharp() {
   if (SH.job) { stopScan(); return; }
+  if (!S.ready) return;
+  if (!rangeScanned()) {
+    // not scanned yet: scan the range first, then capture what it found
+    await findSharp();
+    if (!rangeScanned()) return; // stopped
+  }
   const list = uncapturedPeaks();
-  if (!S.ready || !list.length) return;
+  if (!list.length) { setMsg(SH.peaks.length ? 'All sharp frames here are captured' : 'No frames stand out here'); return; }
   if (list.length > 40 && !confirm(`Capture ${list.length} frames? They stay in memory until you save them.`)) return;
   const job = startJob('cap');
   let n = 0;
@@ -1258,19 +1376,23 @@ function updateSharpUI() {
     if (r === 'b') b.textContent = SH.range.b != null ? `${fmtInt(SH.range.b)} ]` : 'End ]';
   });
   const fb = $('findBtn');
-  fb.disabled = !on || (job && job.kind !== 'find');
+  fb.disabled = !on || (job && job.kind !== 'find' && job.kind !== 'cap');
   fb.classList.toggle('run', !!job && job.kind === 'find');
   if (!(job && job.kind === 'find')) fb.textContent = 'Find sharp';
-  else if (!fb.lastChild || fb.lastChild.nodeType !== 3) fb.textContent = 'Stop';
+  else if (!/^Stop/.test(fb.textContent)) fb.textContent = 'Stop';
   $('marksBtn').disabled = !on || !!job;
   $('marksBtn').classList.toggle('on', SH.marks);
   document.querySelectorAll('#pickSeg button').forEach((b) => { b.disabled = !on; b.classList.toggle('on', b.dataset.pick === SH.pick); });
   const cb = $('capSharpBtn');
   if (job && job.kind === 'cap') { cb.textContent = 'Stop'; cb.disabled = false; }
   else {
-    const n = on && SH.vid === S.vid ? uncapturedPeaks().length : 0;
-    cb.textContent = `Capture ${fmtInt(n)} sharp`;
-    cb.disabled = !n || !!job;
+    const scanned = on && rangeScanned();
+    const n = scanned && SH.vid === S.vid ? uncapturedPeaks().length : 0;
+    const inRange = SH.range.a != null || SH.range.b != null;
+    cb.textContent = !scanned ? (inRange ? 'Capture sharp in range' : 'Capture sharp')
+      : SH.pick === 'best' ? (n ? 'Capture sharpest' : 'Sharpest captured')
+      : `Capture ${fmtInt(n)} sharp`;
+    cb.disabled = !on || !!job || (scanned && !n);
   }
 }
 

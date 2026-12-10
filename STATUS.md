@@ -1,10 +1,10 @@
 # Frameweave status
 
 ## Where I left off
-Added keeping captures on the device (keep.js + Restore/Discard banner + leave warning), tested in Chrome. Not committed yet. 3 earlier commits still not pushed.
+After first iPhone test: Find sharp now skims (self-adjusting speed) + refines, resumes after stop, Best pick, Capture sharp scans the range first; phone layout folded (captures, Step slider, More). Tested in Chrome. Not committed.
 
 ## Next
-- Test on iPhone: capture, swipe the app closed, reopen → Restore.
-- Commit, then push so the live site gets the new version.
+- Commit + push, then retest on iPhone: Find sharp speed/misses, range + Best capture, layout.
+- Ask about "top of page is blurry" (need a screenshot).
 
 ## Notes

@@ -9,7 +9,7 @@
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--ui);-webkit-text-size-adjust:100%}
 body{display:flex;flex-direction:column;height:100dvh;overflow:hidden;overscroll-behavior:none;
-  padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  padding:calc(env(safe-area-inset-top) + 4px) env(safe-area-inset-right) 0 env(safe-area-inset-left);
   -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-action:manipulation}
 button:disabled{opacity:.35;cursor:default}
@@ -89,20 +89,34 @@ svg{display:block}
 .tl .rangeband.open{border-right-color:transparent}
 .tl .smark{position:absolute;top:22px;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:var(--gold);pointer-events:none}
 .tl .smark.top{background:#ecd08a;box-shadow:0 0 0 1px var(--gold)}
-.sharpbox{grid-area:sharp;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 8px;padding:0 0 10px}
-.btn.sm{height:30px;padding:0 10px;font-size:12px;gap:6px}
+.sharpbox{grid-area:sharp;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;padding:0 0 8px}
+.btn.sm{height:28px;padding:0 9px;font-size:12px;gap:5px}
 .btn.sm .kbd{padding:0 4px}
-.seg.range button{font-family:var(--ui);font-size:11.5px;font-weight:600;height:28px;padding:0 9px;min-width:0}
+.seg.range button{font-family:var(--ui);font-size:11.5px;font-weight:600;height:26px;padding:0 8px;min-width:0}
 .seg.range button.on{background:var(--gold);color:#15111c}
 .btn.sm.run{background:var(--gold);color:#15111c;border-color:var(--gold)}
 #nearStrip{width:124px;height:26px;border:1px solid var(--line);border-radius:4px;background:var(--panel);cursor:pointer}
 .smsg{font-size:11px;color:var(--muted);min-width:0;white-space:nowrap}
-.stepbox{grid-area:step;display:flex;align-items:center;justify-content:center;gap:10px;padding:6px 0 10px}
-.ctl{grid-area:ctl;display:flex;align-items:center;justify-content:space-between;padding:0 2px 12px}
+.stepbox{grid-area:step;align-items:center;justify-content:center;gap:10px;padding:2px 0 8px}
+.ctl{grid-area:ctl;display:flex;align-items:center;justify-content:space-between;padding:0 2px 8px}
 .cbtn{display:flex;flex-direction:column;align-items:center;gap:5px}
-.round{width:50px;height:50px;border-radius:50%;background:var(--raise);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;
+
+/* phone: compact tool row. Step opens a slider, More opens the range / pick / capture-sharp tools */
+.sharpbox .xtra{display:none}
+.sharpbox.more .xtra{display:flex}
+.sharpbox .brk{flex-basis:100%;height:0}
+.sharpbox:not(.more) .brk{display:none!important}
+#stepBtn b{font-weight:700;color:var(--text)}
+#stepBtn[aria-expanded="true"],#moreBtn[aria-expanded="true"]{background:var(--line)}
+.smsg:empty{display:none}
+.stepbox{display:none}
+.stepbox.open{display:flex}
+.stepslide{display:flex;align-items:center;gap:10px;width:100%;max-width:420px}
+.stepslide input{flex:1;accent-color:var(--accent);height:28px}
+.stepslide b{font-size:15px;min-width:34px;text-align:right}
+.round{width:42px;height:42px;border-radius:50%;background:var(--raise);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;
   touch-action:none;position:relative}
-.round.big{width:60px;height:60px}
+.round.big{width:56px;height:56px}
 .round:active,.round.held{background:var(--line)}
 /* running indicator while holding a step button */
 .round.held:after{content:"";position:absolute;inset:-4px;border-radius:50%;border:2px solid transparent;border-top-color:var(--text);animation:spin .6s linear infinite}
@@ -110,15 +124,21 @@ svg{display:block}
 .play .i-pause{display:none}
 .playing .play .i-play{display:none}
 .playing .play .i-pause{display:block}
-.shutter{width:82px;height:82px;border-radius:50%;border:3px solid var(--text);display:flex;align-items:center;justify-content:center;touch-action:manipulation}
-.shutter b{display:block;width:64px;height:64px;border-radius:50%;background:var(--accent);transition:transform .08s}
+.shutter{width:72px;height:72px;border-radius:50%;border:3px solid var(--text);display:flex;align-items:center;justify-content:center;touch-action:manipulation}
+.shutter b{display:block;width:56px;height:56px;border-radius:50%;background:var(--accent);transition:transform .08s}
 .shutter:active b,.shutter.snap b{transform:scale(.86)}
 .kbd{font-family:var(--mono);font-size:10px;color:var(--dim);border:1px solid var(--line);border-radius:3px;padding:1px 5px}
 
 /* captures */
-#caps{flex:none;border-top:1px solid var(--line);background:var(--panel);padding:10px 0 calc(10px + env(safe-area-inset-bottom));display:flex;flex-direction:column;min-height:0}
-#caps .hd{display:flex;align-items:center;justify-content:space-between;padding:0 14px 8px}
-.hdl{display:flex;align-items:center;gap:6px}
+#caps{flex:none;border-top:1px solid var(--line);background:var(--panel);padding:6px 0 calc(6px + env(safe-area-inset-bottom));display:flex;flex-direction:column;min-height:0}
+#caps .hd{display:flex;align-items:center;justify-content:space-between;padding:0 14px}
+/* phone: captures stay folded to one line until tapped */
+#caps .list{display:none}
+#caps.open .list{display:flex;margin-top:8px}
+#caps.open .chev{transform:none}
+.chev{transform:rotate(180deg);color:var(--muted);margin-left:2px}
+#capsToggle{height:32px;padding-right:12px}
+.hdl{display:flex;align-items:center;gap:6px;cursor:default}
 .n{color:var(--accent);font-weight:700;font-size:13px;display:inline-block}
 .n.tick{animation:tickn .25s ease-out}
 @keyframes tickn{0%{transform:translateY(-5px);opacity:.2}100%{transform:none;opacity:1}}
@@ -155,6 +175,7 @@ dialog input:focus{outline:1px solid var(--text)}
   .pc{display:revert!important}
   .phone{display:none!important}
   .local.pc,.btn .pc{display:inline-flex!important}
+  .seg.pc{display:flex!important}
   #top{height:52px;border-bottom:1px solid var(--line);gap:14px;padding:0 16px;justify-content:flex-start}
   #top .logo{display:flex}
   #top .btn{background:var(--raise);padding:0 12px}
@@ -179,6 +200,9 @@ dialog input:focus{outline:1px solid var(--text)}
   .hint{grid-area:hint;text-align:center;font-size:11px;color:var(--dim);margin-top:4px}
 
   #caps{width:340px;border-top:0;border-left:1px solid var(--line);padding:0}
+  #caps .list{display:grid!important;margin:0!important}
+  .sharpbox .xtra{display:flex}
+  .stepbox{display:flex}
   #caps .hd{padding:14px 16px 12px;border-bottom:1px solid var(--line)}
   .n{font-size:14px}
   .list{flex:1;height:auto;display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:12px 16px;align-content:start;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin}
