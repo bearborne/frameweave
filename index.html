@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- Privacy: this page may not talk to any server. No network requests, no outside scripts, images or fonts. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; worker-src 'self'; manifest-src 'self'; font-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#121110">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Frameweave">
+<meta name="referrer" content="no-referrer">
+<title>Frameweave</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+
+<header id="top">
+  <div class="logo"><i></i><span>Frameweave</span></div>
+  <div class="vsep pc"></div>
+  <button class="btn" id="openBtn" type="button" title="Open a video">
+    <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M1.5 4.5v8h13v-7H7.5L6 3.5H1.5z"/></svg><span class="pc">Open video</span><span class="phone">Open</span>
+  </button>
+  <div class="file" id="fileInfo"><b id="fileName">No video</b><small class="mono" id="fileMeta">Open a video to start</small></div>
+  <div class="grow pc"></div>
+  <span class="local pc" id="statusPc"><i></i><span class="statusText">On device</span></span>
+  <div class="vsep pc"></div>
+  <span class="tag pc">Format</span>
+  <div class="seg fmt" id="fmtSeg" role="group" aria-label="Image format">
+    <button type="button" data-fmt="png" class="on">PNG</button><button type="button" data-fmt="jpeg"><span class="pc">JPEG</span><span class="phone">JPG</span></button>
+  </div>
+</header>
+
+<main id="main">
+  <section id="stage">
+    <div id="videoWrap">
+      <video id="video" playsinline preload="auto" disablepictureinpicture disableremoteplayback></video>
+      <div id="flash"></div>
+      <button type="button" id="empty">
+        <svg width="28" height="28" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M1.5 4.5v8h13v-7H7.5L6 3.5H1.5z"/></svg>
+        <b>Open a video</b>
+        <small>Nothing leaves this device</small>
+      </button>
+      <div id="toast" role="status" aria-live="polite"></div>
+    </div>
+
+    <div id="bar">
+      <div class="timebox">
+        <span class="tc mono" id="tc">00:00:00<span class="dimtc">.00</span></span>
+        <span class="local phone" id="statusPhone"><i></i><span class="statusText">On device</span></span>
+        <span class="fr mono"><span id="frameNo">F 0</span><span class="tot pc" id="frameTot"> / 0</span></span>
+      </div>
+
+      <div class="tl" id="tl" role="slider" aria-label="Timeline" tabindex="-1">
+        <div class="track"></div><div class="done" id="tlDone"></div>
+        <div id="ticks"></div>
+        <div class="head" id="tlHead"></div>
+      </div>
+
+      <div class="ctl">
+        <div class="cbtn"><button type="button" class="round play" id="playBtn" aria-label="Play or pause">
+          <svg class="i-play" width="16" height="18" viewBox="0 0 16 18" fill="currentColor"><path d="M2 1l13 8-13 8z"/></svg>
+          <svg class="i-pause" width="16" height="18" viewBox="0 0 16 18" fill="currentColor"><rect x="2" y="1" width="4" height="16" rx="1"/><rect x="10" y="1" width="4" height="16" rx="1"/></svg>
+        </button><span class="kbd pc">K</span></div>
+        <div class="cbtn"><button type="button" class="round big" id="prevBtn" aria-label="Previous frame">
+          <svg width="22" height="18" viewBox="0 0 22 18" fill="currentColor"><rect x="1" y="2" width="3" height="14" rx="1"/><path d="M20 2v14L7 9z"/></svg>
+        </button><span class="kbd pc">&larr;</span></div>
+        <div class="cbtn"><button type="button" class="shutter" id="shutterBtn" aria-label="Capture frame"><b></b></button><span class="kbd pc">Space</span></div>
+        <div class="cbtn"><button type="button" class="round big" id="nextBtn" aria-label="Next frame">
+          <svg width="22" height="18" viewBox="0 0 22 18" fill="currentColor"><path d="M2 2v14l13-7z"/><rect x="18" y="2" width="3" height="14" rx="1"/></svg>
+        </button><span class="kbd pc">&rarr;</span></div>
+        <div class="cbtn phone"><button type="button" class="round" id="undoBtn" aria-label="Undo last capture">
+          <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M6 4L2.5 7.5 6 11"/><path d="M3 7.5h8a4.5 4.5 0 010 9H8"/></svg>
+        </button></div>
+        <div class="cbtn pc spacer"></div>
+      </div>
+
+      <div class="stepbox">
+        <span class="tag">Step</span>
+        <div class="seg steps" id="stepSeg" role="group" aria-label="Step size">
+          <button type="button" data-step="1">1</button><button type="button" data-step="2">2</button><button type="button" data-step="4">4</button><button type="button" data-step="8">8</button><button type="button" data-step="15">15</button><button type="button" data-step="30">30</button><button type="button" data-step="custom" id="customStep">#</button>
+        </div>
+      </div>
+
+      <div class="hint pc" id="hint">Tap &larr; &rarr; to step 1 frame &middot; hold to keep stepping</div>
+    </div>
+  </section>
+
+  <aside id="caps">
+    <div class="hd">
+      <div class="hdl"><span class="tag">Captures</span><span class="n mono" id="capCount">0</span></div>
+      <button type="button" class="link pc" id="clearBtn">Clear</button>
+      <button type="button" class="btn save phone" id="saveAllPhone">Save all
+        <svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 1.5v8M3.5 6.5L7 10l3.5-3.5M1.5 12.5h11"/></svg></button>
+    </div>
+    <div class="list" id="capList"><p class="none" id="noneMsg">Captured frames show up here.</p></div>
+    <div class="savebox pc">
+      <div class="mono sum"><span id="sumLeft">0 files</span><span id="sumRight"></span></div>
+      <button type="button" class="btn save" id="saveFolderBtn">
+        <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M1.5 4.5v8h13v-7H7.5L6 3.5H1.5z"/></svg>Save all to folder&hellip;</button>
+      <button type="button" class="btn" id="zipBtn">Download as .zip</button>
+    </div>
+  </aside>
+</main>
+
+<input type="file" id="fileInput" accept="video/*,.mov,.mp4,.m4v,.webm,.mkv" hidden>
+
+<dialog id="stepDialog">
+  <form method="dialog" id="stepForm">
+    <label for="stepInput" class="tag">Custom step (frames)</label>
+    <input id="stepInput" type="number" inputmode="numeric" min="1" max="100000" step="1" class="mono">
+    <div class="drow"><button type="button" class="btn" id="stepCancel">Cancel</button><button type="submit" class="btn save" id="stepOk">Set</button></div>
+  </form>
+</dialog>
+
+<script src="mp4info.js"></script>
+<script src="zip.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
