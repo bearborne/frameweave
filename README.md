@@ -15,11 +15,20 @@ Grab still pictures from videos, frame by frame. Works in Chrome on a PC and on 
 | Play / pause | ▶ | K |
 | Undo / delete | ↶ button, or × on a thumbnail | × on a thumbnail, **Clear** |
 | Save | **Save all** → Save Images or Save to Files | **Save all to folder…** or **Download as .zip** |
+| Jump to the sharpest frame nearby | **Sharpest** | **Sharpest** or S |
+| Set range start / end | **[ Start** / **End ]** | [ / ] |
+| Show sharp marks | **Find sharp**, then **Marks** | **Find sharp**, or M |
+| Next / previous sharp mark | drag the timeline (it snaps) | Shift + ← → |
 
 - **Step** sets how many frames each step moves (1, 2, 4, 8, 15, 30, or # for your own number). It is remembered.
 - Tap a thumbnail to jump back to that frame.
 - Each frame can be captured only once per video. Trying again shows a warning and points at the existing thumbnail.
 - **PNG** keeps full quality. **JPG** makes smaller files. You can switch before saving.
+- **Sharpest** checks the frames half a second either side of where you are and jumps to the least blurry one. The little bar chart shows each frame's score (blue = sharpest, white = where you were); tap a bar to go there. If no frame clearly wins, it stays put and says so.
+- **Range + Find sharp** scores every frame between **[ Start** and **End ]** (no range = whole video) and puts blue dots on the timeline at the sharp frames. Brighter dots stand out the most. While **Marks** is on, dragging the timeline snaps onto a dot.
+- **Few / Some / Many** sets how picky the marks are. **Capture N sharp** captures every marked frame in the range that isn't captured yet.
+- Any tap on play, step, the timeline or the shutter stops a running scan.
+- How sharpness is measured: each frame is shrunk, made grey, and every pixel is compared with its neighbours. Crisp edges score high, motion blur scores low. Scores are only compared between nearby frames of the same shot.
 - File names look like `beach_trip_00-01-23_f2502.png` (video name, time, frame number). The first frame is frame 0.
 
 ## Files
@@ -56,6 +65,7 @@ Grab still pictures from videos, frame by frame. Works in Chrome on a PC and on 
 - **HDR iPhone videos** can look a bit flatter in captures. Frameweave keeps wide colour (Display P3) where the browser allows it.
 - Captures don't keep the video's date or location.
 - **Very large iPhone videos:** if Safari's Photos picker shows "Preparing…" or the file info shows a smaller resolution than expected, the picker made a compressed copy. Workaround: in the Photos app, share the video → **Save to Files**, then open it in Frameweave from **Files** instead.
+- **Sharpness** judges the whole frame, not your subject: a sharp background can beat a blurry face. Grainy night video can score a bit high. Scanning only runs at full speed while the app is on screen.
 - Captures live in memory until you save them. On iPhone, save every few dozen 4K captures.
 - Formats: MP4 and MOV get exact frame timing. Other formats (e.g. WebM) estimate the frame rate (shown as `~30 fps`).
 

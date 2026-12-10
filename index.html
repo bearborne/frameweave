@@ -57,6 +57,8 @@
 
       <div class="tl" id="tl" role="slider" aria-label="Timeline" tabindex="-1">
         <div class="track"></div><div class="done" id="tlDone"></div>
+        <div class="rangeband" id="tlRange" hidden></div>
+        <div id="sharpMarks"></div>
         <div id="ticks"></div>
         <div class="head" id="tlHead"></div>
       </div>
@@ -84,6 +86,23 @@
         <div class="seg steps" id="stepSeg" role="group" aria-label="Step size">
           <button type="button" data-step="1">1</button><button type="button" data-step="2">2</button><button type="button" data-step="4">4</button><button type="button" data-step="8">8</button><button type="button" data-step="15">15</button><button type="button" data-step="30">30</button><button type="button" data-step="custom" id="customStep">#</button>
         </div>
+      </div>
+
+      <div class="sharpbox" id="sharpBox">
+        <button type="button" class="btn sm" id="sharpBtn" title="Jump to the sharpest frame nearby (S)">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="8" r="6"/><circle cx="8" cy="8" r="2" fill="currentColor"/></svg>Sharpest<span class="kbd pc">S</span></button>
+        <canvas id="nearStrip" width="124" height="26" hidden title="Sharpness of the nearby frames. Tap a bar to go there."></canvas>
+        <span class="vsep"></span>
+        <div class="seg range" id="rangeSeg" role="group" aria-label="Range">
+          <button type="button" data-r="a" title="Set range start here ([)">[ Start</button><button type="button" data-r="b" title="Set range end here (])">End ]</button><button type="button" data-r="x" aria-label="Clear range" title="Clear range">&times;</button>
+        </div>
+        <button type="button" class="btn sm" id="findBtn" title="Score every frame in the range (or the whole video) and mark the sharp ones">Find sharp</button>
+        <div class="seg range" id="marksSeg"><button type="button" id="marksBtn" title="Show sharp marks on the timeline and snap to them (M)">Marks</button></div>
+        <div class="seg range" id="pickSeg" role="group" aria-label="How many sharp frames to keep" title="How picky: Few = only standout frames">
+          <button type="button" data-pick="few">Few</button><button type="button" data-pick="some">Some</button><button type="button" data-pick="many">Many</button>
+        </div>
+        <button type="button" class="btn sm save" id="capSharpBtn" disabled>Capture 0</button>
+        <span class="smsg mono" id="sharpMsg"></span>
       </div>
 
       <div class="hint pc" id="hint">Tap &larr; &rarr; to step 1 frame &middot; hold to keep stepping</div>

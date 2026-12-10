@@ -1,9 +1,9 @@
 # Frameweave status
 
 ## Where I left off
-v2 committed (not pushed): duplicate-capture warning. Chose next feature: "Sharpest nearby" button.
+v3 committed (not pushed): Sharpest nearby button, range + Find sharp, sharp marks with snapping, Capture sharp. Tested in Chrome with a blur test video.
 
 ## Next
-- Build "Sharpest nearby": score frames around the current one for sharpness, jump to the best.
+- Try it on iPhone with a real video (scan speed, landing on the right frame), then push.
 
 ## Notes

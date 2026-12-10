@@ -69,7 +69,7 @@ svg{display:block}
 #toast.show{opacity:1}
 
 /* control bar: grid areas are rearranged for PC below */
-#bar{display:grid;grid-template-columns:1fr;grid-template-areas:"time" "tl" "step" "ctl";flex:none;padding:10px 16px 0}
+#bar{display:grid;grid-template-columns:1fr;grid-template-areas:"time" "tl" "step" "sharp" "ctl";flex:none;padding:10px 16px 0}
 .timebox{grid-area:time;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 .tc{font-size:17px;font-weight:600}
 .dimtc{color:var(--muted)}
@@ -82,6 +82,19 @@ svg{display:block}
 .tl .tick{position:absolute;top:7px;width:2px;height:15px;background:var(--accent);border-radius:1px;margin-left:-1px}
 .tl .head{position:absolute;top:4px;left:0;width:4px;height:21px;background:var(--text);border-radius:2px;margin-left:-2px;box-shadow:0 0 0 3px var(--bg)}
 
+/* sharpness tools */
+.tl .rangeband{position:absolute;top:9px;height:11px;background:#5fb4c833;border-left:2px solid #5fb4c8;border-right:2px solid #5fb4c8;pointer-events:none}
+.tl .rangeband.open{border-right-color:transparent}
+.tl .smark{position:absolute;top:22px;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:#5fb4c8;pointer-events:none}
+.tl .smark.top{background:#a8e6f2;box-shadow:0 0 0 1px #5fb4c8}
+.sharpbox{grid-area:sharp;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 8px;padding:0 0 10px}
+.btn.sm{height:30px;padding:0 10px;font-size:12px;gap:6px}
+.btn.sm .kbd{padding:0 4px}
+.seg.range button{font-family:var(--ui);font-size:11.5px;font-weight:600;height:28px;padding:0 9px;min-width:0}
+.seg.range button.on{background:#5fb4c8;color:#0d1416}
+.btn.sm.run{background:#5fb4c8;color:#0d1416;border-color:#5fb4c8}
+#nearStrip{width:124px;height:26px;border:1px solid var(--line);border-radius:4px;background:var(--panel);cursor:pointer}
+.smsg{font-size:11px;color:var(--muted);min-width:0;white-space:nowrap}
 .stepbox{grid-area:step;display:flex;align-items:center;justify-content:center;gap:10px;padding:6px 0 10px}
 .ctl{grid-area:ctl;display:flex;align-items:center;justify-content:space-between;padding:0 2px 12px}
 .cbtn{display:flex;flex-direction:column;align-items:center;gap:5px}
@@ -146,7 +159,7 @@ dialog input:focus{outline:1px solid var(--text)}
   .seg.fmt button{font-size:12px;height:30px;padding:0 10px}
 
   #main{flex-direction:row}
-  #bar{grid-template-columns:1fr auto 1fr;grid-template-areas:"tl tl tl" "time ctl step" "hint hint hint";padding:6px 20px 12px;border-top:1px solid var(--line);align-items:center}
+  #bar{grid-template-columns:1fr auto 1fr;grid-template-areas:"tl tl tl" "time ctl step" "sharp sharp sharp" "hint hint hint";padding:6px 20px 12px;border-top:1px solid var(--line);align-items:center}
   .timebox{justify-content:flex-start;gap:14px}
   .tc{font-size:22px}
   .fr{font-size:13px}
@@ -157,6 +170,7 @@ dialog input:focus{outline:1px solid var(--text)}
   .shutter b{width:50px;height:50px}
   .spacer{width:42px}
   .stepbox{justify-content:flex-end;padding:0}
+  .sharpbox{padding:8px 0 0}
   .hint{grid-area:hint;text-align:center;font-size:11px;color:var(--dim);margin-top:4px}
 
   #caps{width:340px;border-top:0;border-left:1px solid var(--line);padding:0}
@@ -176,7 +190,7 @@ dialog input:focus{outline:1px solid var(--text)}
 /* narrower PC windows: step size moves up next to the timecode */
 @media (min-width:900px) and (max-width:1279px){
   #caps{width:290px}
-  #bar{grid-template-columns:1fr auto;grid-template-areas:"tl tl" "time step" "ctl ctl" "hint hint"}
+  #bar{grid-template-columns:1fr auto;grid-template-areas:"tl tl" "time step" "ctl ctl" "sharp sharp" "hint hint"}
   .ctl{padding-top:4px}
 }
 /* phone turned sideways: let the page scroll so nothing gets squashed */
