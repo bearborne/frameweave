@@ -1,9 +1,10 @@
 # Frameweave status
 
 ## Where I left off
-v3 committed (not pushed): Sharpest nearby button, range + Find sharp, sharp marks with snapping, Capture sharp. Tested in Chrome with a blur test video.
+Committed: rotate tool + new look: icon 3d "one frame kept" film ouroboros (icons/icon.svg + PNGs) and the "Ritual" palette (ink, plum, bone, gold, ember). New icon/palette not yet checked in the browser.
 
 ## Next
-- Try it on iPhone with a real video (scan speed, landing on the right frame), then push.
+- Look over the new colours and icon on the phone.
+- Try it on iPhone with a real video (scan speed, landing on the right frame, rotate), then push.
 
 ## Notes

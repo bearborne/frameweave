@@ -1,8 +1,8 @@
 /* Frameweave styles. Phone layout is the default; the PC layout kicks in at 900px wide. */
 :root{
-  --bg:#121110; --panel:#1a1917; --raise:#23211f; --line:#2e2c29;
-  --text:#ece8e2; --muted:#8e8880; --dim:#5d5852;
-  --accent:#ff4d1f;
+  --bg:#15111c; --panel:#1c1726; --raise:#2a1f38; --line:#3a2e4a;
+  --text:#ece3cf; --muted:#948aa3; --dim:#5e5470;
+  --accent:#c2362b; --gold:#c9a24a;
   --ui:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   --mono:ui-monospace,"SF Mono",Menlo,Consolas,"Cascadia Mono",monospace;
 }
@@ -22,8 +22,8 @@ svg{display:block}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;border:1px solid var(--line);background:var(--raise);
   border-radius:6px;font-size:13px;font-weight:500;height:34px;padding:0 12px;white-space:nowrap}
 .btn:active{background:var(--line)}
-.save{background:var(--text);color:#141210;border-color:var(--text);font-weight:600}
-.save:active{background:#cfcac3}
+.save{background:var(--text);color:#15111c;border-color:var(--text);font-weight:600}
+.save:active{background:#d4cab4}
 .link{font-size:12px;color:var(--muted)}
 .link:active{color:var(--text)}
 .tag{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600}
@@ -38,14 +38,13 @@ svg{display:block}
 .seg button:last-child{border-right:0}
 .seg button.on{background:var(--accent);color:#fff;font-weight:700}
 .seg.fmt button{font-family:var(--ui);font-size:11px;height:26px;min-width:0;padding:0 8px;font-weight:600}
-.seg.fmt button.on{background:var(--text);color:#141210}
+.seg.fmt button.on{background:var(--text);color:#15111c}
 
 /* top bar */
 #top{height:46px;flex:none;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 12px}
 #top .btn{background:transparent;padding:0 10px}
 .logo{display:flex;align-items:center;gap:8px;font-weight:700;font-size:14px;letter-spacing:-.01em;flex:none}
-.logo i{width:14px;height:14px;border:2.5px solid var(--text);border-radius:50%;display:flex;align-items:center;justify-content:center}
-.logo i:after{content:"";width:5px;height:5px;border-radius:50%;background:var(--accent)}
+.logo i{width:20px;height:20px;border-radius:5px;background:url(icons/icon.svg) center/cover;flex:none}
 #top .logo{display:none}
 .vsep{width:1px;height:22px;background:var(--line);flex:none}
 .grow{flex:1}
@@ -58,6 +57,9 @@ svg{display:block}
 #stage{flex:1;display:flex;flex-direction:column;min-height:0;min-width:0}
 #videoWrap{flex:1;background:#000;position:relative;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden}
 #video{width:100%;height:100%;object-fit:contain;display:block;background:#000}
+#video.rot{position:absolute;left:50%;top:50%;max-width:none;max-height:none}
+#rotBtn .mono{font-size:11px;min-width:24px;text-align:left}
+#rotBtn.on{color:var(--accent)}
 #flash{position:absolute;inset:0;pointer-events:none;border:0 solid var(--accent);opacity:0}
 #flash.go{animation:flash .22s ease-out}
 @keyframes flash{0%{opacity:1;border-width:6px;background:#fff3}100%{opacity:0;border-width:0;background:transparent}}
@@ -83,16 +85,16 @@ svg{display:block}
 .tl .head{position:absolute;top:4px;left:0;width:4px;height:21px;background:var(--text);border-radius:2px;margin-left:-2px;box-shadow:0 0 0 3px var(--bg)}
 
 /* sharpness tools */
-.tl .rangeband{position:absolute;top:9px;height:11px;background:#5fb4c833;border-left:2px solid #5fb4c8;border-right:2px solid #5fb4c8;pointer-events:none}
+.tl .rangeband{position:absolute;top:9px;height:11px;background:#c9a24a33;border-left:2px solid var(--gold);border-right:2px solid var(--gold);pointer-events:none}
 .tl .rangeband.open{border-right-color:transparent}
-.tl .smark{position:absolute;top:22px;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:#5fb4c8;pointer-events:none}
-.tl .smark.top{background:#a8e6f2;box-shadow:0 0 0 1px #5fb4c8}
+.tl .smark{position:absolute;top:22px;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:var(--gold);pointer-events:none}
+.tl .smark.top{background:#ecd08a;box-shadow:0 0 0 1px var(--gold)}
 .sharpbox{grid-area:sharp;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 8px;padding:0 0 10px}
 .btn.sm{height:30px;padding:0 10px;font-size:12px;gap:6px}
 .btn.sm .kbd{padding:0 4px}
 .seg.range button{font-family:var(--ui);font-size:11.5px;font-weight:600;height:28px;padding:0 9px;min-width:0}
-.seg.range button.on{background:#5fb4c8;color:#0d1416}
-.btn.sm.run{background:#5fb4c8;color:#0d1416;border-color:#5fb4c8}
+.seg.range button.on{background:var(--gold);color:#15111c}
+.btn.sm.run{background:var(--gold);color:#15111c;border-color:var(--gold)}
 #nearStrip{width:124px;height:26px;border:1px solid var(--line);border-radius:4px;background:var(--panel);cursor:pointer}
 .smsg{font-size:11px;color:var(--muted);min-width:0;white-space:nowrap}
 .stepbox{grid-area:step;display:flex;align-items:center;justify-content:center;gap:10px;padding:6px 0 10px}

@@ -19,6 +19,7 @@ Grab still pictures from videos, frame by frame. Works in Chrome on a PC and on 
 | Set range start / end | **[ Start** / **End ]** | [ / ] |
 | Show sharp marks | **Find sharp**, then **Marks** | **Find sharp**, or M |
 | Next / previous sharp mark | drag the timeline (it snaps) | Shift + ← → |
+| Rotate the video 90° | **⟳** in the top bar | **⟳** or R (Shift + R turns back) |
 
 - **Step** sets how many frames each step moves (1, 2, 4, 8, 15, 30, or # for your own number). It is remembered.
 - Tap a thumbnail to jump back to that frame.

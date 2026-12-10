@@ -56,6 +56,7 @@ const S = {
   scrubbing: false,
   lastMediaTime: null,
   lastPresented: null,
+  rot: 0,              // picture rotation in degrees clockwise: 0, 90, 180, 270
 };
 const caps = [];       // { id, vid, blob, fmt, w, h, frame, time, base, el, busy }
 let capSeq = 0;
@@ -192,7 +193,7 @@ window.addEventListener('drop', (e) => {
 
 function setReady(on) {
   S.ready = on;
-  for (const id of ['playBtn', 'prevBtn', 'nextBtn', 'shutterBtn']) $(id).disabled = !on;
+  for (const id of ['playBtn', 'prevBtn', 'nextBtn', 'shutterBtn', 'rotBtn']) $(id).disabled = !on;
   updateSharpUI();
   $('empty').hidden = on || !!S.url;
 }
@@ -211,6 +212,7 @@ async function openFile(file) {
     times: null, fps: 30, fpsGuess: true, frames: 0, cur: 0, shown: 0,
     inFlight: false, pendingT: null, playing: false, lastMediaTime: null, lastPresented: null,
   });
+  setRot(0);
   document.body.classList.remove('playing');
   S.file = file;
   $('fileName').textContent = file.name;
@@ -492,10 +494,14 @@ function capture(auto = false) {
   const dupe = caps.find((c) => c.vid === S.vid && c.frame === frame);
   if (dupe) { if (!auto) warnDupe(dupe); return false; }
   const time = frameStart(frame);
+  const side = S.rot % 180 !== 0;
+  const W = side ? h : w, H = side ? w : h; // size of the saved image after rotation
   const full = document.createElement('canvas');
-  full.width = w; full.height = h;
+  full.width = W; full.height = H;
   try {
-    ctx2d(full).drawImage(video, 0, 0, w, h);
+    const g = ctx2d(full);
+    if (S.rot) { g.translate(W / 2, H / 2); g.rotate(S.rot * Math.PI / 180); g.translate(-w / 2, -h / 2); }
+    g.drawImage(video, 0, 0, w, h);
   } catch (e) {
     toast('Could not capture this frame');
     return false;
@@ -503,11 +509,11 @@ function capture(auto = false) {
 
   // thumbnail drawn straight away from the big canvas
   const th = document.createElement('canvas');
-  const scale = 160 / Math.max(w, h);
-  th.width = Math.max(1, Math.round(w * scale)); th.height = Math.max(1, Math.round(h * scale));
+  const scale = 160 / Math.max(W, H);
+  th.width = Math.max(1, Math.round(W * scale)); th.height = Math.max(1, Math.round(H * scale));
   th.getContext('2d').drawImage(full, 0, 0, th.width, th.height);
 
-  const c = { id: ++capSeq, vid: S.vid, base: S.name, blob: null, fmt: S.fmt, w, h, frame, time, el: null, busy: true };
+  const c = { id: ++capSeq, vid: S.vid, base: S.name, blob: null, fmt: S.fmt, w: W, h: H, frame, time, el: null, busy: true };
   caps.push(c);
   addThumb(c, th);
   if (!auto) flash();
@@ -988,7 +994,7 @@ function drawStrip() {
     const v = s[i];
     if (!isNum(v) || !mx) continue;
     const h = 2 + (v / mx) * (H - 6);
-    g.fillStyle = i === n.best ? '#5fb4c8' : i === n.center ? '#ece8e2' : '#5d5852';
+    g.fillStyle = i === n.best ? '#c9a24a' : i === n.center ? '#ece3cf' : '#5e5470';
     g.fillRect(2 + (i - n.a) * bw + bw * 0.15, H - 2 - h, Math.max(1, bw * 0.7), h);
   }
 }
@@ -1188,6 +1194,39 @@ function updateSharpUI() {
   }
 }
 
+// ---------- rotate ----------
+// Turns the picture inside the frame (the frame itself stays put). Captures come out turned too.
+function setRot(deg) {
+  S.rot = ((deg % 360) + 360) % 360;
+  $('rotDeg').textContent = S.rot + '°';
+  $('rotBtn').classList.toggle('on', S.rot !== 0);
+  layoutRot();
+}
+function layoutRot() {
+  const st = video.style;
+  if (!S.rot) {
+    video.classList.remove('rot');
+    st.width = st.height = st.transform = '';
+    return;
+  }
+  const wrap = $('videoWrap');
+  const side = S.rot % 180 !== 0;
+  // Sideways: give the video the frame's size swapped, so after turning it fills the frame.
+  const bw = side ? wrap.clientHeight : wrap.clientWidth;
+  const bh = side ? wrap.clientWidth : wrap.clientHeight;
+  video.classList.add('rot');
+  st.width = bw + 'px'; st.height = bh + 'px';
+  st.transform = `translate(-50%, -50%) rotate(${S.rot}deg)`;
+}
+function rotate(dir) {
+  if (!S.ready) return;
+  setRot(S.rot + dir * 90);
+  toast(S.rot ? `Rotated ${S.rot}° · captures are saved turned` : 'Rotation off');
+}
+$('rotBtn').addEventListener('click', (e) => rotate(e.shiftKey ? -1 : 1));
+if ('ResizeObserver' in window) new ResizeObserver(layoutRot).observe($('videoWrap'));
+else window.addEventListener('resize', layoutRot);
+
 // ---------- keyboard (PC) ----------
 function typing(e) {
   const t = e.target;
@@ -1219,6 +1258,8 @@ window.addEventListener('keydown', (e) => {
     e.preventDefault(); setRange('b');
   } else if (!e.repeat && e.code === 'KeyM') {
     e.preventDefault(); toggleMarks();
+  } else if (!e.repeat && e.code === 'KeyR') {
+    e.preventDefault(); rotate(e.shiftKey ? -1 : 1);
   }
 });
 window.addEventListener('keyup', (e) => {
