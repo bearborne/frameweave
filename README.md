@@ -30,6 +30,7 @@ Grab still pictures from videos, frame by frame. Works in Chrome on a PC and on 
 - **Few / Some / Many** sets how picky the marks are. **Capture N sharp** captures every marked frame in the range that isn't captured yet.
 - Any tap on play, step, the timeline or the shutter stops a running scan.
 - How sharpness is measured: each frame is shrunk, made grey, and every pixel is compared with its neighbours. Crisp edges score high, motion blur scores low. Scores are only compared between nearby frames of the same shot.
+- **Captures are kept on this device** (in the browser's own storage) until you delete them. If the page reloads or iPhone closes the app, a banner offers **Restore** or **Discard** next time. Restored captures can be saved right away; tapping one jumps to its frame once you reopen the same video. On PC, closing the tab with unsaved captures asks first.
 - File names look like `beach_trip_00-01-23_f2502.png` (video name, time, frame number). The first frame is frame 0.
 
 ## Files
@@ -40,6 +41,7 @@ Grab still pictures from videos, frame by frame. Works in Chrome on a PC and on 
 | `app.css` | Look and layout (phone layout, PC layout from 900px wide) |
 | `app.js` | Everything the app does |
 | `mp4info.js` | Reads exact frame timing from MP4/MOV files (only the small index part, never the whole file) |
+| `keep.js` | Keeps captures in the browser's storage on this device, so they survive a reload |
 | `zip.js` | Builds the .zip download (own code, no libraries) |
 | `sw.js` | Makes the app work offline |
 | `manifest.webmanifest`, `icons/` | Home Screen app name and icon |

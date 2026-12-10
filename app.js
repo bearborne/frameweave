@@ -59,7 +59,7 @@ const S = {
   rot: 0,              // picture rotation in degrees clockwise: 0, 90, 180, 270
 };
 const caps = [];       // { id, vid, blob, fmt, w, h, frame, time, base, el, busy }
-let capSeq = 0;
+let capSeq = Date.now(); // ids start from the clock, so they never clash with captures kept from earlier visits
 let encoding = 0;      // pixels waiting to be encoded
 const MAX_ENCODING = 3840 * 2160 * 6; // memory budget: about six 4K frames at once
 const hasRVFC = 'requestVideoFrameCallback' in HTMLVideoElement.prototype;
@@ -208,7 +208,8 @@ async function openFile(file) {
   setReady(false);
   if (S.url) URL.revokeObjectURL(S.url);
   Object.assign(S, {
-    vid: 'v' + session, name: file.name.replace(/\.[^.]+$/, '') || 'video',
+    // Same file = same id, even after a reload, so kept captures still link to it.
+    vid: [file.name, file.size, file.lastModified].join('|'), name: file.name.replace(/\.[^.]+$/, '') || 'video',
     times: null, fps: 30, fpsGuess: true, frames: 0, cur: 0, shown: 0,
     inFlight: false, pendingT: null, playing: false, lastMediaTime: null, lastPresented: null,
   });
@@ -513,7 +514,7 @@ function capture(auto = false) {
   th.width = Math.max(1, Math.round(W * scale)); th.height = Math.max(1, Math.round(H * scale));
   th.getContext('2d').drawImage(full, 0, 0, th.width, th.height);
 
-  const c = { id: ++capSeq, vid: S.vid, base: S.name, blob: null, fmt: S.fmt, w: W, h: H, frame, time, el: null, busy: true };
+  const c = { id: ++capSeq, vid: S.vid, base: S.name, blob: null, fmt: S.fmt, w: W, h: H, frame, time, el: null, busy: true, saved: false };
   caps.push(c);
   addThumb(c, th);
   if (!auto) flash();
@@ -532,6 +533,7 @@ function capture(auto = false) {
     }
     c.blob = blob; c.busy = false;
     if (c.el) c.el.classList.remove('busy');
+    keepCap(c);
     updateSummary();
     flushWaiters();
   };
@@ -590,6 +592,8 @@ function removeCap(id) {
   const [c] = caps.splice(i, 1);
   if (c.el) c.el.remove();
   c.blob = null;
+  c.gone = true;
+  Keep.del(c.id).catch(() => {});
   markNewest(); renderTicks(); updateCount(); updateSummary();
 }
 function undoLast() {
@@ -599,6 +603,77 @@ function undoLast() {
   removeCap(newest.id);
 }
 $('undoBtn').addEventListener('click', undoLast);
+
+// ---------- keeping captures on this device (survives reloads and iPhone closing the app) ----------
+let keepWarned = false;
+function keepCap(c) {
+  if (c.gone || !c.blob) return;
+  const rec = { id: c.id, vid: c.vid, base: c.base, blob: c.blob, fmt: c.fmt, w: c.w, h: c.h, frame: c.frame, time: c.time, saved: c.saved };
+  Keep.put(rec).then(() => {
+    if (c.gone) Keep.del(c.id).catch(() => {}); // deleted while it was being written
+  }).catch(() => {
+    if (keepWarned) return;
+    keepWarned = true;
+    toast('Couldn’t keep captures on this device. Save them soon.', 4500);
+  });
+}
+function markSaved(ids) {
+  const set = new Set(ids);
+  for (const c of caps) if (set.has(c.id) && !c.saved) { c.saved = true; keepCap(c); }
+}
+// Warn before closing the tab while some captures are not saved yet (PC browsers show this).
+window.addEventListener('beforeunload', (e) => {
+  if (!caps.some((c) => !c.saved)) return;
+  e.preventDefault();
+  e.returnValue = '';
+});
+
+async function thumbFrom(blob, w, h) {
+  const th = document.createElement('canvas');
+  const scale = 160 / Math.max(w, h);
+  th.width = Math.max(1, Math.round(w * scale)); th.height = Math.max(1, Math.round(h * scale));
+  try {
+    const bmp = await createImageBitmap(blob, { resizeWidth: th.width, resizeHeight: th.height, resizeQuality: 'medium' });
+    th.getContext('2d').drawImage(bmp, 0, 0, th.width, th.height);
+    bmp.close && bmp.close();
+  } catch (e) { /* keep a blank thumbnail; the file itself is fine */ }
+  return th;
+}
+
+let keptRecs = [];
+async function checkKept() {
+  try { keptRecs = (await Keep.all()).filter((r) => r && r.blob && !caps.some((c) => c.id === r.id)); }
+  catch (e) { return; }
+  if (!keptRecs.length) return;
+  const n = keptRecs.length, unsaved = keptRecs.filter((r) => !r.saved).length;
+  const names = new Set(keptRecs.map((r) => r.base));
+  $('keptText').textContent = `${fmtInt(n)} capture${n === 1 ? '' : 's'} kept from last time`
+    + (names.size === 1 ? ` (${[...names][0]})` : '')
+    + (unsaved ? ` · ${fmtInt(unsaved)} not saved yet` : '');
+  $('keptBar').hidden = false;
+}
+$('keptRestore').addEventListener('click', async () => {
+  const recs = keptRecs.sort((a, b) => a.id - b.id);
+  keptRecs = [];
+  $('keptBar').hidden = true;
+  for (const r of recs) {
+    if (caps.some((c) => c.id === r.id)) continue;
+    const c = Object.assign({}, r, { el: null, busy: false });
+    caps.push(c);
+    addThumb(c, await thumbFrom(r.blob, r.w, r.h));
+    c.el.classList.remove('busy', 'drop');
+  }
+  renderTicks(); updateCount();
+  toast(`Restored ${recs.length} capture${recs.length === 1 ? '' : 's'}`);
+});
+$('keptDiscard').addEventListener('click', async () => {
+  const unsaved = keptRecs.filter((r) => !r.saved).length;
+  if (unsaved && !confirm(`${unsaved} of these were never saved. Delete them for good?`)) return;
+  const recs = keptRecs;
+  keptRecs = [];
+  $('keptBar').hidden = true;
+  for (const r of recs) await Keep.del(r.id).catch(() => {});
+});
 $('clearBtn').addEventListener('click', () => {
   if (!caps.length) return;
   if (!confirm(`Delete all ${caps.length} captures?`)) return;
@@ -666,7 +741,7 @@ async function buildFiles(fmt, progress) {
     const c = list[i];
     let blob = c.blob;
     if (c.fmt !== fmt) { blob = await convert(c.blob, fmt); }
-    out.push({ name: fileName(c, fmt, used), blob });
+    out.push({ name: fileName(c, fmt, used), blob, id: c.id });
     if (progress) progress(i + 1, list.length);
   }
   return out;
@@ -700,6 +775,7 @@ $('zipBtn').addEventListener('click', () => guarded(async () => {
   const files = await buildFiles(S.fmt, prog('Preparing'));
   const zip = await Zip.build(files, prog('Zipping'));
   download(zip, zipName());
+  markSaved(files.map((f) => f.id));
   toast(`Downloaded ${files.length} file${files.length === 1 ? '' : 's'} as .zip`);
 }));
 
@@ -717,6 +793,7 @@ $('saveFolderBtn').addEventListener('click', () => guarded(async () => {
     await w.close();
     toast(`Saved ${++i} / ${files.length}`, 1500);
   }
+  markSaved(files.map((f) => f.id));
   toast(`Saved ${files.length} file${files.length === 1 ? '' : 's'} to “${dir.name}”`, 3000);
 }));
 async function exists(dir, name) {
@@ -728,32 +805,35 @@ async function exists(dir, name) {
 let prepared = null;
 $('saveAllPhone').addEventListener('click', () => {
   const key = caps.map((c) => c.id).join(',') + '|' + S.fmt;
-  if (prepared && prepared.key === key) { shareFiles(prepared.files); return; }
+  if (prepared && prepared.key === key) { shareFiles(prepared.files, prepared.ids); return; }
   guarded(async () => {
     const t0 = performance.now();
     const built = await buildFiles(S.fmt, prog('Preparing'));
     const files = built.map((f) => new File([f.blob], f.name, { type: f.blob.type }));
+    const ids = built.map((f) => f.id);
     if (!(navigator.canShare && navigator.canShare({ files }))) {
       const zip = await Zip.build(built);
       download(zip, zipName());
+      markSaved(ids);
       return;
     }
     if (performance.now() - t0 > 900) {
-      prepared = { key, files };
+      prepared = { key, files, ids };
       toast('Ready. Tap Save all again.', 4000);
       return;
     }
-    await shareFiles(files);
+    await shareFiles(files, ids);
   });
 });
-async function shareFiles(files) {
+async function shareFiles(files, ids) {
   try {
     await navigator.share({ files });
     prepared = null;
+    markSaved(ids);
   } catch (e) {
     if (e && e.name === 'AbortError') return; // closed the share sheet
     if (e && e.name === 'NotAllowedError') {
-      prepared = { key: caps.map((c) => c.id).join(',') + '|' + S.fmt, files };
+      prepared = { key: caps.map((c) => c.id).join(',') + '|' + S.fmt, files, ids };
       toast('Ready. Tap Save all again.', 4000);
       return;
     }
@@ -1296,6 +1376,7 @@ setReady(false);
 updateCount();
 updateStatus();
 render();
+checkKept();
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   navigator.serviceWorker.register('sw.js').catch((e) => console.warn('offline mode unavailable', e));
 }

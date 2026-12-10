@@ -120,6 +120,8 @@
       <button type="button" class="btn save phone" id="saveAllPhone">Save all
         <svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 1.5v8M3.5 6.5L7 10l3.5-3.5M1.5 12.5h11"/></svg></button>
     </div>
+    <div class="kept" id="keptBar" hidden><span id="keptText"></span>
+      <button type="button" class="btn sm" id="keptRestore">Restore</button><button type="button" class="link" id="keptDiscard">Discard</button></div>
     <div class="list" id="capList"><p class="none" id="noneMsg">Captured frames show up here.</p></div>
     <div class="savebox pc">
       <div class="mono sum"><span id="sumLeft">0 files</span><span id="sumRight"></span></div>
@@ -142,6 +144,7 @@
 
 <script src="mp4info.js"></script>
 <script src="zip.js"></script>
+<script src="keep.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
