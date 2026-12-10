@@ -18,6 +18,7 @@ Grab still pictures from videos, frame by frame. Works in Chrome on a PC and on 
 
 - **Step** sets how many frames each step moves (1, 2, 4, 8, 15, 30, or # for your own number). It is remembered.
 - Tap a thumbnail to jump back to that frame.
+- Each frame can be captured only once per video. Trying again shows a warning and points at the existing thumbnail.
 - **PNG** keeps full quality. **JPG** makes smaller files. You can switch before saving.
 - File names look like `beach_trip_00-01-23_f2502.png` (video name, time, frame number). The first frame is frame 0.
 

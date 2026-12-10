@@ -121,6 +121,8 @@ svg{display:block}
 .thumb.drop{animation:drop .22s ease-out}
 @keyframes drop{0%{transform:translateY(-14px);opacity:0}100%{transform:none;opacity:1}}
 .thumb.land{width:80px;height:50px}
+.thumb.dupe{animation:dupe .5s ease-out}
+@keyframes dupe{0%,40%{outline:2px solid var(--text);outline-offset:-2px}100%{outline:2px solid transparent;outline-offset:-2px}}
 
 /* custom step dialog */
 dialog{margin:auto;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:16px;width:260px}

@@ -478,6 +478,8 @@ function capture() {
   if (encoding > 0 && encoding + w * h > MAX_ENCODING) { toast('Still saving the last captures…', 1200); return; }
 
   const frame = S.shown; // exactly what is on screen right now
+  const dupe = caps.find((c) => c.vid === S.vid && c.frame === frame);
+  if (dupe) { warnDupe(dupe); return; }
   const time = frameStart(frame);
   const full = document.createElement('canvas');
   full.width = w; full.height = h;
@@ -517,6 +519,14 @@ function capture() {
     flushWaiters();
   };
   try { full.toBlob(done, type, 0.95); } catch (e) { done(null); }
+}
+
+// Same frame again: refuse, say so, and point at the existing thumbnail.
+function warnDupe(c) {
+  toast(`Frame ${fmtInt(c.frame)} is already captured`);
+  if (!c.el) return;
+  c.el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  c.el.classList.remove('dupe'); void c.el.offsetWidth; c.el.classList.add('dupe');
 }
 
 function flash() {
