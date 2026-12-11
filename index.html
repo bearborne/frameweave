@@ -63,22 +63,26 @@
       </div>
 
       <div class="ctl">
-        <div class="cbtn"><button type="button" class="round play" id="playBtn" aria-label="Play or pause">
-          <svg class="i-play" width="16" height="18" viewBox="0 0 16 18" fill="currentColor"><path d="M2 1l13 8-13 8z"/></svg>
-          <svg class="i-pause" width="16" height="18" viewBox="0 0 16 18" fill="currentColor"><rect x="2" y="1" width="4" height="16" rx="1"/><rect x="10" y="1" width="4" height="16" rx="1"/></svg>
-        </button><span class="kbd pc">K</span></div>
-        <div class="cbtn"><button type="button" class="round big" id="prevBtn" aria-label="Previous frame">
-          <svg width="22" height="18" viewBox="0 0 22 18" fill="currentColor"><rect x="1" y="2" width="3" height="14" rx="1"/><path d="M20 2v14L7 9z"/></svg>
-        </button><span class="kbd pc">&larr;</span></div>
-        <div class="cbtn"><button type="button" class="shutter" id="shutterBtn" aria-label="Capture frame"><b></b></button><span class="kbd pc">Space</span></div>
-        <div class="cbtn"><button type="button" class="round big" id="nextBtn" aria-label="Next frame">
-          <svg width="22" height="18" viewBox="0 0 22 18" fill="currentColor"><path d="M2 2v14l13-7z"/><rect x="18" y="2" width="3" height="14" rx="1"/></svg>
-        </button><span class="kbd pc">&rarr;</span></div>
-        <div class="cbtn"><button type="button" class="btn sm" id="sharpBtn" title="Jump to the sharpest frame nearby (S)">
-          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="8" r="6"/><circle cx="8" cy="8" r="2" fill="currentColor"/></svg>Sharpest near</button><span class="kbd pc">S</span></div>
-        <div class="cbtn phone"><button type="button" class="round" id="undoBtn" aria-label="Undo last capture">
-          <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M6 4L2.5 7.5 6 11"/><path d="M3 7.5h8a4.5 4.5 0 010 9H8"/></svg>
+        <div class="side l">
+          <div class="cbtn phone"><button type="button" class="round" id="undoBtn" aria-label="Undo last capture">
+            <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M6 4L2.5 7.5 6 11"/><path d="M3 7.5h8a4.5 4.5 0 010 9H8"/></svg>
         </button></div>
+          <div class="cbtn"><button type="button" class="round play" id="playBtn" aria-label="Play or pause">
+            <svg class="i-play" width="16" height="18" viewBox="0 0 16 18" fill="currentColor"><path d="M2 1l13 8-13 8z"/></svg>
+            <svg class="i-pause" width="16" height="18" viewBox="0 0 16 18" fill="currentColor"><rect x="2" y="1" width="4" height="16" rx="1"/><rect x="10" y="1" width="4" height="16" rx="1"/></svg>
+        </button><span class="kbd pc">K</span></div>
+          <div class="cbtn"><button type="button" class="round big" id="prevBtn" aria-label="Previous frame">
+            <svg width="22" height="18" viewBox="0 0 22 18" fill="currentColor"><rect x="1" y="2" width="3" height="14" rx="1"/><path d="M20 2v14L7 9z"/></svg>
+        </button><span class="kbd pc">&larr;</span></div>
+        </div>
+        <div class="cbtn"><button type="button" class="shutter" id="shutterBtn" aria-label="Capture frame"><b></b></button><span class="kbd pc">Space</span></div>
+        <div class="side r">
+          <div class="cbtn"><button type="button" class="round big" id="nextBtn" aria-label="Next frame">
+            <svg width="22" height="18" viewBox="0 0 22 18" fill="currentColor"><path d="M2 2v14l13-7z"/><rect x="18" y="2" width="3" height="14" rx="1"/></svg>
+        </button><span class="kbd pc">&rarr;</span></div>
+          <div class="cbtn"><button type="button" class="btn sm" id="sharpBtn" title="Jump to the sharpest frame nearby (S)">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="8" r="6"/><circle cx="8" cy="8" r="2" fill="currentColor"/></svg>Sharpest near</button><span class="kbd pc">S</span></div>
+        </div>
       </div>
 
       <div class="stepbox" id="stepBox">

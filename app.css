@@ -78,7 +78,7 @@ svg{display:block}
 #toast.show{opacity:1}
 
 /* control bar: grid areas are rearranged for PC below */
-#bar{display:grid;grid-template-columns:1fr;grid-template-areas:"time" "tl" "step" "sharp" "ctl";flex:none;padding:10px 16px 0}
+#bar{display:grid;grid-template-columns:1fr;grid-template-areas:"time" "tl" "step" "sharp" "ctl";flex:none;padding:10px 12px 0}
 .timebox{grid-area:time;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 .tc{font-size:20px;font-weight:600}
 .dimtc{color:var(--muted)}
@@ -107,7 +107,9 @@ svg{display:block}
 #nearStrip{width:124px;height:26px;border:1px solid var(--line);border-radius:4px;background:var(--panel);cursor:pointer}
 .smsg{font-size:11px;color:var(--muted);min-width:0;white-space:nowrap}
 .stepbox{grid-area:step;align-items:center;justify-content:center;gap:10px;padding:2px 0 8px}
-.ctl{grid-area:ctl;display:flex;align-items:center;justify-content:space-between;padding:0 2px 8px}
+/* Capture sits in the exact middle: two equal-width sides around it */
+.ctl{grid-area:ctl;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:0 2px 8px}
+.ctl .side{display:flex;align-items:center;justify-content:space-around;min-width:0}
 .cbtn{display:flex;flex-direction:column;align-items:center;gap:5px}
 
 /* phone: compact tool row. Step opens a slider, More opens the range / pick / capture-sharp tools */
@@ -133,9 +135,9 @@ svg{display:block}
 .stepslide{display:flex;align-items:center;gap:10px;width:100%;max-width:420px}
 .stepslide input{flex:1;accent-color:var(--accent);height:28px}
 .stepslide b{font-size:15px;min-width:34px;text-align:right}
-.round{width:42px;height:42px;border-radius:50%;background:var(--raise);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;
+.round{width:40px;height:40px;border-radius:50%;background:var(--raise);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;
   touch-action:none;position:relative}
-.round.big{width:56px;height:56px}
+.round.big{width:52px;height:52px}
 .round:active,.round.held{background:var(--line)}
 /* running indicator while holding a step button */
 .round.held:after{content:"";position:absolute;inset:-4px;border-radius:50%;border:2px solid transparent;border-top-color:var(--text);animation:spin .6s linear infinite}
@@ -143,8 +145,8 @@ svg{display:block}
 .play .i-pause{display:none}
 .playing .play .i-play{display:none}
 .playing .play .i-pause{display:block}
-.shutter{width:72px;height:72px;border-radius:50%;border:3px solid var(--text);display:flex;align-items:center;justify-content:center;touch-action:manipulation}
-.shutter b{display:block;width:56px;height:56px;border-radius:50%;background:var(--accent);transition:transform .08s}
+.shutter{width:68px;height:68px;border-radius:50%;border:3px solid var(--text);display:flex;align-items:center;justify-content:center;touch-action:manipulation}
+.shutter b{display:block;width:52px;height:52px;border-radius:50%;background:var(--accent);transition:transform .08s}
 .shutter:active b,.shutter.snap b{transform:scale(.86)}
 .kbd{font-family:var(--mono);font-size:10px;color:var(--dim);border:1px solid var(--line);border-radius:3px;padding:1px 5px}
 
@@ -209,7 +211,10 @@ dialog input:focus{outline:1px solid var(--text)}
   .timebox{justify-content:flex-start;gap:14px}
   .tc{font-size:22px}
   .fr{font-size:13px}
-  .ctl{gap:18px;padding:6px 0 0;justify-content:center}
+  .ctl{gap:18px;padding:6px 0 0}
+  .ctl .side{gap:18px}
+  .ctl .side.l{justify-content:flex-end}
+  .ctl .side.r{justify-content:flex-start}
   .round{width:42px;height:42px}
   .round.big{width:50px;height:50px}
   .shutter{width:66px;height:66px}
