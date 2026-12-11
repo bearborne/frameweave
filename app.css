@@ -7,9 +7,9 @@
   --mono:ui-monospace,"SF Mono",Menlo,Consolas,"Cascadia Mono",monospace;
 }
 *{box-sizing:border-box;margin:0;padding:0}
-html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--ui);-webkit-text-size-adjust:100%}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none;background:var(--bg);color:var(--text);font-family:var(--ui);-webkit-text-size-adjust:100%}
 body{display:flex;flex-direction:column;height:100dvh;overflow:hidden;overscroll-behavior:none;
-  padding:calc(env(safe-area-inset-top) + 12px) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  padding:calc(env(safe-area-inset-top) + 4px) env(safe-area-inset-right) 0 env(safe-area-inset-left);
   -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-action:manipulation}
 /* disabled = solid dim colours, never see-through (opacity made text and borders look soft) */
