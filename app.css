@@ -43,9 +43,11 @@ svg{display:block}
 /* top bar */
 #top{height:46px;flex:none;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 12px}
 #top .btn{background:transparent;padding:0 10px}
-.logo{display:flex;align-items:center;gap:8px;font-weight:700;font-size:14px;letter-spacing:-.01em;flex:none}
-.logo i{width:20px;height:20px;border-radius:5px;background:url(icons/icon.svg) center/cover;flex:none}
-#top .logo{display:none}
+.logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:22px;letter-spacing:-.02em;flex:none}
+.logo i{width:44px;height:44px;background:url(icons/favicon.svg) center/contain no-repeat;flex:none}
+#top .logo{display:flex}
+#top .logo span{display:none}
+#top .logo i{width:34px;height:34px}
 .vsep{width:1px;height:22px;background:var(--line);flex:none}
 .grow{flex:1}
 .file{text-align:center;line-height:1.25;min-width:0;flex:1;overflow:hidden}
@@ -186,8 +188,9 @@ dialog input:focus{outline:1px solid var(--text)}
   .phone{display:none!important}
   .local.pc,.btn .pc{display:inline-flex!important}
   .seg.pc{display:flex!important}
-  #top{height:52px;border-bottom:1px solid var(--line);gap:14px;padding:0 16px;justify-content:flex-start}
-  #top .logo{display:flex}
+  #top{height:64px;border-bottom:1px solid var(--line);gap:14px;padding:0 16px;justify-content:flex-start}
+  #top .logo span{display:inline}
+  #top .logo i{width:44px;height:44px}
   #top .btn{background:var(--raise);padding:0 12px}
   .file{flex:0 1 auto;text-align:left;display:flex;align-items:baseline;gap:10px}
   .file b{display:inline}
