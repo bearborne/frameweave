@@ -441,7 +441,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ---------- step size ----------
-const PRESETS = [1, 2, 4, 8, 15, 30];
+const PRESETS = [1, 2, 4, 8, 15, 30, 60, 100];
 function setStep(n, save = true) {
   n = clamp(Math.round(Number(n)) || 1, 1, 100000);
   S.step = n;
@@ -456,7 +456,7 @@ function setStep(n, save = true) {
   updateHint();
 }
 // phone: "Step" button opens a slider
-const SLIDE = [1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 24, 30, 45, 60, 90, 120, 240];
+const SLIDE = [1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 24, 30, 45, 60, 75, 100];
 function nearestSlide(n) {
   let k = 0;
   SLIDE.forEach((v, i) => { if (Math.abs(v - n) < Math.abs(SLIDE[k] - n)) k = i; });
@@ -1579,7 +1579,8 @@ function updateSharpUI() {
   const fb = $('findBtn');
   fb.disabled = !on || (job && job.kind !== 'find' && job.kind !== 'cap');
   fb.classList.toggle('run', !!job && job.kind === 'find');
-  if (!(job && job.kind === 'find')) { fb.textContent = 'Find sharp'; fb.style.removeProperty('--p'); }
+  // once this range is scanned, the button offers a fresh scan instead
+  if (!(job && job.kind === 'find')) { fb.textContent = on && rangeScanned() ? 'Refind sharp' : 'Find sharp'; fb.style.removeProperty('--p'); }
   else if (!/^Stop/.test(fb.textContent)) fb.textContent = 'Stop';
   $('marksSeg').hidden = !on || !SH.found; // only useful once Find sharp has run
   $('marksBtn').disabled = !on || !!job;
@@ -1589,12 +1590,13 @@ function updateSharpUI() {
   $('pickPopBtn').disabled = !on;
   const cb = $('capSharpBtn');
   cb.classList.toggle('run', !!job && job.kind === 'cap');
-  if (job && job.kind === 'cap') { if (!/^Stop/.test(cb.textContent)) cb.textContent = 'Stop'; cb.disabled = false; }
+  if (job && job.kind === 'cap') { cb.hidden = false; if (!/^Stop/.test(cb.textContent)) cb.textContent = 'Stop'; cb.disabled = false; }
   else {
     cb.style.removeProperty('--p');
     const scanned = on && rangeScanned();
     const n = scanned && SH.vid === S.vid ? uncapturedPeaks().length : 0;
     const inRange = SH.range.a != null || SH.range.b != null;
+    cb.hidden = !scanned; // only offered after Find sharp has scanned this range
     cb.textContent = !scanned ? (inRange ? 'Capture sharp in range' : 'Capture sharp')
       : SH.pick === 'best' ? (n ? 'Capture sharpest' : 'Sharpest captured')
       : `Capture ${fmtInt(n)} sharp`;

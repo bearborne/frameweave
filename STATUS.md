@@ -1,7 +1,7 @@
 # Frameweave status
 
 ## Where I left off
-Fixed the PC Step menu shrinking (and losing an option) each time it opened. Cache fw-v28. Pushed. Find sharp on a 20 s 4K 60 fps clip takes ~8 s in Chromium (decoder-bound); user saw ~30 s in some browser.
+Capture sharp now hides until Find sharp has scanned the range; Find sharp then reads "Refind sharp". Step menu goes up to 100 (60, 100 added; phone slider tops at 100). Cache fw-v29. Pushed.
 
 ## Next
 - Find out which browser took 30 s for Find sharp, and check there.
