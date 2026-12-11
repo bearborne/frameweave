@@ -1,7 +1,7 @@
 // sw.js: makes Frameweave work offline. It only ever caches the app's own files.
 // Bump VERSION whenever any app file changes, so phones pick up the new version.
 'use strict';
-const VERSION = 'fw-v27';
+const VERSION = 'fw-v28';
 const FILES = [
   './',
   'index.html',

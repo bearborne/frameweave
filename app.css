@@ -122,7 +122,7 @@ svg{display:block}
 .smsg:empty{display:none}
 /* pop-up menus: open upward from their button */
 .pop{position:relative;display:flex}
-.pop .popmenu{display:none;position:absolute;bottom:calc(100% + 6px);left:0;z-index:20;
+.pop .popmenu{display:none;position:absolute;bottom:calc(100% + 6px);left:0;z-index:20;width:max-content;
   padding:6px;background:var(--raise);border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.45)}
 .pop.open .popmenu{display:block}
 .pop > button[aria-expanded="true"]{background:var(--line)}
@@ -262,4 +262,4 @@ dialog input:focus{outline:1px solid var(--text)}
   #videoWrap{flex:none;height:78vh}
 }
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01s!important;transition:none!important}}
-#stepPop .popmenu{left:auto;right:0;transform:none}
+#stepPop .popmenu{transform:none}
