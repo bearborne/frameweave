@@ -482,7 +482,14 @@ document.querySelectorAll('.pop > button').forEach((btn) => btn.addEventListener
   togglePanel(btn, pop, 'open');
   // centre the menu over its button on a whole pixel (a -50% transform can land on half a pixel and blur the text)
   const menu = pop.querySelector('.popmenu');
-  if (menu && pop.classList.contains('open')) menu.style.left = Math.round((btn.offsetWidth - menu.offsetWidth) / 2) + 'px';
+  if (menu && pop.classList.contains('open')) {
+    let left = Math.round((btn.offsetWidth - menu.offsetWidth) / 2);
+    // keep the whole menu on screen (on a phone it can run past the right edge)
+    const x = pop.getBoundingClientRect().left, edge = 8;
+    left = Math.min(left, Math.floor(innerWidth - edge - x - menu.offsetWidth));
+    left = Math.max(left, Math.ceil(edge - x));
+    menu.style.left = left + 'px';
+  }
 }));
 document.addEventListener('pointerdown', (e) => { if (!e.target.closest('.pop')) closePops(); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePops(); });
@@ -947,6 +954,7 @@ const SH = {
   range: { a: null, b: null },// range start / end frame (null = video start / end)
   picking: false,             // Select range was clicked once: the next click sets the end
   marks: false,               // show sharp marks on the timeline and snap to them
+  found: false,               // Find sharp has run on this video and found marks: show the Marks button
   pick: 'some',               // few | some | many
   peaks: [],                  // [{ f, r }] sharp frames in the range, sorted by frame (r = how much sharper than its neighbours)
   near: null,                 // last "Sharpest nearby" window { vid, a, b, best, center }
@@ -962,7 +970,7 @@ const curFrame = () => (S.playing ? S.shown : S.cur);
 
 function resetSharp() {
   SH.vid = null; SH.scores = null; SH.range = { a: null, b: null }; SH.picking = false;
-  SH.peaks = []; SH.near = null; SH.marks = false; SH.swept = null;
+  SH.peaks = []; SH.near = null; SH.marks = false; SH.swept = null; SH.found = false;
   setMsg(''); drawStrip(); renderSharp(); updateSharpUI();
 }
 function sharpScores() {
@@ -1477,7 +1485,9 @@ async function findSharp() {
   const ok = await scanFrames(job, a, b, 'Scanning');
   if (ok) seekFrame(job.from); // go back to where you were
   endJob(job);
-  computePeaks(); renderSharp(); updateSharpUI();
+  computePeaks();
+  if (SH.peaks.length) SH.found = true; // Marks button shows from now on
+  renderSharp(); updateSharpUI();
   setMsg(ok ? peakMsg() : (job.note || 'Stopped') + (SH.peaks.length ? ' · ' + peakMsg() : ''));
 }
 $('findBtn').addEventListener('click', findSharp);
@@ -1558,6 +1568,7 @@ function updateSharpUI() {
   fb.classList.toggle('run', !!job && job.kind === 'find');
   if (!(job && job.kind === 'find')) { fb.textContent = 'Find sharp'; fb.style.removeProperty('--p'); }
   else if (!/^Stop/.test(fb.textContent)) fb.textContent = 'Stop';
+  $('marksSeg').hidden = !on || !SH.found; // only useful once Find sharp has run
   $('marksBtn').disabled = !on || !!job;
   $('marksBtn').classList.toggle('on', SH.marks);
   document.querySelectorAll('#pickSeg button').forEach((b) => { b.disabled = !on; b.classList.toggle('on', b.dataset.pick === SH.pick); });

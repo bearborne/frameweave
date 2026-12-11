@@ -132,7 +132,7 @@ svg{display:block}
 .pop > button b{font-weight:700;color:var(--text)}
 .caret{font-size:9px;color:var(--muted)}
 .seg.range button.picking{background:var(--accent);color:#fff}
-#sharpBtn{width:52px;height:52px;padding:0;border-radius:14px;justify-content:center}
+.round.run{background:var(--gold);color:#15111c;border-color:var(--gold)}
 .stepbox{display:none}
 .stepbox.open{display:flex}
 .stepslide{display:flex;align-items:center;gap:10px;width:100%;max-width:420px}
@@ -222,7 +222,6 @@ dialog input:focus{outline:1px solid var(--text)}
   .round.big{width:50px;height:50px}
   .shutter{width:66px;height:66px}
   .shutter b{width:50px;height:50px}
-  #sharpBtn{width:50px;height:50px}
   .stepbox{justify-content:flex-end;padding:0}
   .sharpbox{padding:8px 0 0}
   .hint{grid-area:hint;text-align:center;font-size:11px;color:var(--dim);margin-top:4px}
