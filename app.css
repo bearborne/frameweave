@@ -155,7 +155,8 @@ svg{display:block}
 
 /* captures */
 #caps{flex:none;border-top:1px solid var(--line);background:var(--panel);padding:6px 0 calc(6px + env(safe-area-inset-bottom));display:flex;flex-direction:column;min-height:0}
-#caps .hd{display:flex;align-items:center;justify-content:space-between;padding:0 14px}
+#caps .hd{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 14px}
+#caps .hd .seg.fmt{margin-left:auto}
 /* phone: captures stay folded to one line until tapped */
 #caps .list{display:none}
 #caps.open .list{display:flex;margin-top:8px}
