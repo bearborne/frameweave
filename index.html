@@ -82,6 +82,9 @@
         </button><span class="kbd pc">&rarr;</span></div>
           <div class="cbtn"><button type="button" class="btn sm" id="sharpBtn" aria-label="Sharpest frame nearby" title="Jump to the sharpest frame nearby (S)">
             <svg width="22" height="22" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="8" r="6"/><circle cx="8" cy="8" r="2" fill="currentColor"/></svg></button><span class="kbd pc">S</span></div>
+          <div class="cbtn phone"><button type="button" class="round" id="moreBtn" aria-expanded="false" aria-label="More sharpness tools">
+            <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 7l4.5 4.5L13.5 7"/></svg>
+        </button></div>
         </div>
       </div>
 
@@ -98,12 +101,9 @@
       </div>
 
       <div class="sharpbox" id="sharpBox">
-        <button type="button" class="btn sm phone" id="stepBtn" aria-expanded="false">Step <b class="mono" id="stepBtnVal">1</b></button>
         <canvas id="nearStrip" width="124" height="26" hidden title="Sharpness of the nearby frames. Tap a bar to go there."></canvas>
-        <span class="vsep"></span>
-        <button type="button" class="btn sm" id="findBtn" title="Score every frame in the range (or the whole video) and mark the sharp ones">Find sharp</button>
-        <button type="button" class="btn sm phone" id="moreBtn" aria-expanded="false">More</button>
-        <span class="brk phone"></span>
+        <span class="vsep pc"></span>
+        <button type="button" class="btn sm xtra" id="findBtn" title="Score every frame in the range (or the whole video) and mark the sharp ones">Find sharp</button>
         <div class="seg range xtra" id="rangeSeg" role="group" aria-label="Range">
           <button type="button" data-r="sel" id="rangeBtn" title="First click: range start here. Second click: range end here. ([ and ] keys too)">Select range</button><button type="button" data-r="x" aria-label="Clear range" title="Clear range">&times;</button>
         </div>

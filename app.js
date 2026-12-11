@@ -450,7 +450,7 @@ function setStep(n, save = true) {
     b.classList.toggle('on', custom ? b.dataset.step === 'custom' : Number(b.dataset.step) === n);
   });
   $('customStep').textContent = custom ? '#' + n : '#';
-  $('stepVal').textContent = $('stepBtnVal').textContent = $('stepPopVal').textContent = fmtInt(n);
+  $('stepVal').textContent = $('stepPopVal').textContent = fmtInt(n);
   $('stepSlider').value = String(nearestSlide(n));
   if (save) store('fw.step', String(n));
   updateHint();
@@ -486,7 +486,6 @@ document.querySelectorAll('.pop > button').forEach((btn) => btn.addEventListener
 }));
 document.addEventListener('pointerdown', (e) => { if (!e.target.closest('.pop')) closePops(); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePops(); });
-$('stepBtn').addEventListener('click', () => togglePanel($('stepBtn'), $('stepBox'), 'open'));
 $('moreBtn').addEventListener('click', () => togglePanel($('moreBtn'), $('sharpBox'), 'more'));
 $('capsToggle').addEventListener('click', () => togglePanel($('capsToggle'), $('caps'), 'open'));
 function updateHint() {
