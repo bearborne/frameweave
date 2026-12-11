@@ -9,7 +9,7 @@
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%;overflow:hidden;overscroll-behavior:none;background:var(--bg);color:var(--text);font-family:var(--ui);-webkit-text-size-adjust:100%}
 body{display:flex;flex-direction:column;height:100dvh;overflow:hidden;overscroll-behavior:none;
-  padding:calc(env(safe-area-inset-top) + 4px) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  padding:0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
   -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-action:manipulation}
 /* disabled = solid dim colours, never see-through (opacity made text and borders look soft) */
@@ -46,7 +46,10 @@ svg{display:block}
 .seg.fmt button.on{background:var(--text);color:#15111c}
 
 /* top bar */
-#top{height:46px;flex:none;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 12px}
+/* Solid sticky bar that reaches the screen's top edge (like Vistage): iOS then fills the clock area with
+   this colour instead of drawing its blurred strip. The safe-area padding keeps the buttons below the clock. */
+#top{height:calc(50px + env(safe-area-inset-top));flex:none;display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:calc(env(safe-area-inset-top) + 4px) 12px 0;background:var(--bg);position:sticky;top:0;z-index:3}
 #top .btn{background:transparent;padding:0 10px}
 .logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:22px;letter-spacing:-.02em;flex:none}
 .logo i{width:44px;height:44px;background:url(icons/favicon.svg) center/contain no-repeat;flex:none}
@@ -197,7 +200,7 @@ dialog input:focus{outline:1px solid var(--text)}
   .phone{display:none!important}
   .local.pc,.btn .pc{display:inline-flex!important}
   .seg.pc{display:flex!important}
-  #top{height:64px;border-bottom:1px solid var(--line);gap:14px;padding:0 16px;justify-content:flex-start}
+  #top{height:calc(68px + env(safe-area-inset-top));border-bottom:1px solid var(--line);gap:14px;padding:calc(env(safe-area-inset-top) + 4px) 16px 0;justify-content:flex-start}
   #top .logo span{display:inline}
   #top .logo i{width:44px;height:44px}
   #top .btn{background:var(--raise);padding:0 12px}
