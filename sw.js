@@ -1,7 +1,7 @@
 // sw.js: makes Frameweave work offline. It only ever caches the app's own files.
 // Bump VERSION whenever any app file changes, so phones pick up the new version.
 'use strict';
-const VERSION = 'fw-v10';
+const VERSION = 'fw-v11';
 const FILES = [
   './',
   'index.html',
@@ -15,6 +15,7 @@ const FILES = [
   'icons/icon-192.png',
   'icons/icon-512.png',
   'icons/icon.svg',
+  'icons/favicon.svg',
 ];
 
 self.addEventListener('install', (e) => {
