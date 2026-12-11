@@ -494,7 +494,20 @@ document.querySelectorAll('.pop > button').forEach((btn) => btn.addEventListener
 document.addEventListener('pointerdown', (e) => { if (!e.target.closest('.pop')) closePops(); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePops(); });
 $('moreBtn').addEventListener('click', () => togglePanel($('moreBtn'), $('sharpBox'), 'more'));
-$('capsToggle').addEventListener('click', () => togglePanel($('capsToggle'), $('caps'), 'open'));
+// PC: the panel folds into a thin strip on the right (remembered); phone: it opens and closes below the video
+const isPC = () => matchMedia('(min-width:900px)').matches;
+function setFolded(f) {
+  $('caps').classList.toggle('folded', f);
+  if (isPC()) $('capsToggle').setAttribute('aria-expanded', String(!f));
+  $('capsToggle').title = f ? 'Show captures' : 'Hide captures';
+}
+setFolded(load('capsFolded') === '1');
+$('capsToggle').addEventListener('click', () => {
+  if (!isPC()) return togglePanel($('capsToggle'), $('caps'), 'open');
+  const f = !$('caps').classList.contains('folded');
+  setFolded(f);
+  store('capsFolded', f ? '1' : '0');
+});
 function updateHint() {
   $('hint').textContent = `Tap ← → to step ${fmtInt(S.step)} frame${S.step === 1 ? '' : 's'} · hold to keep stepping`;
 }
@@ -1665,14 +1678,6 @@ window.addEventListener('keyup', (e) => {
   if (e.code === 'Space' && !typing(e)) e.preventDefault();
 });
 
-// ---------- privacy indicator ----------
-function updateStatus() {
-  const text = navigator.onLine ? 'On device · network blocked' : 'On device · offline';
-  document.querySelectorAll('.statusText').forEach((el) => { el.textContent = text; });
-}
-window.addEventListener('online', updateStatus);
-window.addEventListener('offline', updateStatus);
-
 // ---------- never stay broken ----------
 window.addEventListener('error', (e) => {
   console.error(e.error || e.message);
@@ -1689,7 +1694,6 @@ setFmt(load('fw.fmt') || 'png', false);
 setPick(load('fw.pick') || 'some', false);
 setReady(false);
 updateCount();
-updateStatus();
 render();
 checkKept();
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
