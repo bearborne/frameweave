@@ -1,9 +1,9 @@
 # Frameweave status
 
 ## Where I left off
-New logo design (bigger red ticks ring) is the tab icon + top-bar logo, cropped to fill the icon edge to edge. Committed + pushed.
+Sharper look: no see-through (opacity) disabled buttons, no half-pixel text; 'On device' text removed from the bar under the video (timecode bigger, frame total shown on phone). Find sharp decoder work also still uncommitted.
 
 ## Next
-- Retest on iPhone: new toolbar, Find sharp speed, range + Best capture.
+- Check on iPhone that the top bar looks sharp, then commit.
 
 ## Notes

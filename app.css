@@ -12,7 +12,12 @@ body{display:flex;flex-direction:column;height:100dvh;overflow:hidden;overscroll
   padding:calc(env(safe-area-inset-top) + 4px) env(safe-area-inset-right) 0 env(safe-area-inset-left);
   -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-action:manipulation}
-button:disabled{opacity:.35;cursor:default}
+/* disabled = solid dim colours, never see-through (opacity made text and borders look soft) */
+button:disabled{cursor:default;color:var(--muted)}
+.save:disabled,.btn.sm.run:disabled,.kept .btn.sm:disabled{background:var(--raise);border-color:var(--line);color:var(--dim)}
+.seg button.on:disabled,.seg.range button.on:disabled{background:var(--line);color:var(--muted)}
+.shutter:disabled{border-color:var(--dim)}
+.shutter:disabled b{background:#521e21}
 button:focus-visible{outline:2px solid var(--text);outline-offset:2px}
 svg{display:block}
 [hidden]{display:none!important}
@@ -52,7 +57,7 @@ svg{display:block}
 .grow{flex:1}
 .file{text-align:center;line-height:1.25;min-width:0;flex:1;overflow:hidden}
 .file b{font-size:13px;font-weight:600;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.file small{font-size:10.5px;color:var(--muted);white-space:nowrap;display:block;overflow:hidden;text-overflow:ellipsis}
+.file small{font-size:11px;color:var(--muted);white-space:nowrap;display:block;overflow:hidden;text-overflow:ellipsis}
 
 /* layout */
 #main{flex:1;display:flex;flex-direction:column;min-height:0}
@@ -68,16 +73,16 @@ svg{display:block}
 #empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:var(--muted);background:#000}
 #empty b{color:var(--text);font-size:15px;font-weight:600}
 #empty small{font-size:12px;color:var(--dim)}
-#toast{position:absolute;left:50%;top:12px;transform:translateX(-50%);background:var(--raise);border:1px solid var(--line);border-radius:6px;
+#toast{position:absolute;left:0;right:0;margin:0 auto;width:max-content;top:12px;background:var(--raise);border:1px solid var(--line);border-radius:6px;
   padding:7px 12px;font-size:12px;color:var(--text);opacity:0;pointer-events:none;transition:opacity .15s;max-width:90%;text-align:center}
 #toast.show{opacity:1}
 
 /* control bar: grid areas are rearranged for PC below */
 #bar{display:grid;grid-template-columns:1fr;grid-template-areas:"time" "tl" "step" "sharp" "ctl";flex:none;padding:10px 16px 0}
 .timebox{grid-area:time;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
-.tc{font-size:17px;font-weight:600}
+.tc{font-size:20px;font-weight:600}
 .dimtc{color:var(--muted)}
-.fr{font-size:12px;color:var(--muted)}
+.fr{font-size:13px;color:var(--muted)}
 .tot{color:var(--dim)}
 
 .tl{grid-area:tl;position:relative;height:30px;touch-action:none;cursor:pointer}
@@ -94,9 +99,11 @@ svg{display:block}
 .sharpbox{grid-area:sharp;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;padding:0 0 8px}
 .btn.sm{height:28px;padding:0 9px;font-size:12px;gap:5px}
 .btn.sm .kbd{padding:0 4px}
-.seg.range button{font-family:var(--ui);font-size:11.5px;font-weight:600;height:26px;padding:0 8px;min-width:0}
+.seg.range button{font-family:var(--ui);font-size:12px;font-weight:600;height:26px;padding:0 8px;min-width:0}
 .seg.range button.on{background:var(--gold);color:#15111c}
 .btn.sm.run{background:var(--gold);color:#15111c;border-color:var(--gold)}
+/* progress fill on a running Find sharp / Capture sharp button (--p set by the scan) */
+.btn.sm.run{background:linear-gradient(90deg,var(--gold) var(--p,100%),color-mix(in srgb,var(--gold) 45%,var(--raise)) var(--p,100%))}
 #nearStrip{width:124px;height:26px;border:1px solid var(--line);border-radius:4px;background:var(--panel);cursor:pointer}
 .smsg{font-size:11px;color:var(--muted);min-width:0;white-space:nowrap}
 .stepbox{grid-area:step;align-items:center;justify-content:center;gap:10px;padding:2px 0 8px}
@@ -113,14 +120,14 @@ svg{display:block}
 .smsg:empty{display:none}
 /* pop-up menus: open upward from their button */
 .pop{position:relative;display:flex}
-.pop .popmenu{display:none;position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);z-index:20;
+.pop .popmenu{display:none;position:absolute;bottom:calc(100% + 6px);left:0;z-index:20;
   padding:6px;background:var(--raise);border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.45)}
 .pop.open .popmenu{display:block}
 .pop > button[aria-expanded="true"]{background:var(--line)}
 .pop > button b{font-weight:700;color:var(--text)}
-.caret{font-size:9px;opacity:.7}
+.caret{font-size:9px;color:var(--muted)}
 .seg.range button.picking{background:var(--accent);color:#fff}
-#sharpBtn{height:42px;width:62px;padding:0 4px;flex-direction:column;gap:2px;font-size:10.5px;line-height:1.1;white-space:normal;text-align:center}
+#sharpBtn{height:42px;width:62px;padding:0 4px;flex-direction:column;gap:2px;font-size:11px;line-height:1.1;white-space:normal;text-align:center}
 .stepbox{display:none}
 .stepbox.open{display:flex}
 .stepslide{display:flex;align-items:center;gap:10px;width:100%;max-width:420px}
@@ -163,7 +170,7 @@ svg{display:block}
 .none{font-size:12px;color:var(--dim);align-self:center}
 .thumb{position:relative;border-radius:4px;overflow:hidden;border:1px solid var(--line);background:#000;flex:none;width:50px;height:80px}
 .thumb img{width:100%;height:100%;object-fit:cover;display:block;-webkit-user-drag:none}
-.thumb .lbl{position:absolute;left:0;right:0;bottom:0;padding:2px 4px;font-family:var(--mono);font-size:9.5px;color:#fff;background:#000b;
+.thumb .lbl{position:absolute;left:0;right:0;bottom:0;padding:2px 4px;font-family:var(--mono);font-size:10px;color:#fff;background:#000;
   display:flex;justify-content:space-between;gap:4px;white-space:nowrap;overflow:hidden}
 .thumb.new{border:2px solid var(--accent)}
 .thumb.busy img{opacity:.5}
@@ -222,8 +229,6 @@ dialog input:focus{outline:1px solid var(--text)}
   .none{grid-column:1/-1}
   .thumb,.thumb.land{width:auto;height:auto;aspect-ratio:16/9}
   .thumb.port{aspect-ratio:3/4}
-  .thumb .x{opacity:.85}
-  .thumb:hover .x{opacity:1}
   .savebox{border-top:1px solid var(--line);padding:14px 16px;display:flex!important;flex-direction:column;gap:8px}
   .sum{font-size:11px;color:var(--muted);display:flex;justify-content:space-between}
   .savebox .save{height:40px;font-size:14px}

@@ -13,13 +13,15 @@ function fmtBytes(b) {
   if (b >= 1e6) return Math.round(b / 1e6) + ' MB';
   return Math.max(1, Math.round(b / 1e3)) + ' KB';
 }
+// A time we can show: a real, non-negative number below 100 hours.
+const okTime = (t) => typeof t === 'number' && isFinite(t) && t >= 0 && t < 360000;
 function splitTime(t) {
-  t = Math.max(0, t);
+  if (!okTime(t)) return null;
   const h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, s = Math.floor(t) % 60;
   const cs = Math.floor((t - Math.floor(t)) * 100);
   return { h, m, s, cs };
 }
-const clock = (t) => { const x = splitTime(t); return `${pad(x.h)}:${pad(x.m)}:${pad(x.s)}`; };
+const clock = (t) => { const x = splitTime(t); return x ? `${pad(x.h)}:${pad(x.m)}:${pad(x.s)}` : '--:--'; };
 function fmtFps(f) { return (Math.abs(f - Math.round(f)) < 0.01 ? String(Math.round(f)) : f.toFixed(2)) + ' fps'; }
 function store(key, val) { try { localStorage.setItem(key, val); } catch (e) { /* private mode */ } }
 function load(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
@@ -77,9 +79,9 @@ function seekTimeFor(i) {
   } else {
     t = (i + 0.5) / S.fps;
   }
-  const d = video.duration;
-  if (isFinite(d) && d > 0) t = Math.min(t, Math.max(0, d - 0.001));
-  return Math.max(0, t);
+  const d = S.dur;
+  if (d > 0) t = Math.min(t, Math.max(0, d - 0.001));
+  return isFinite(t) ? Math.max(0, t) : 0;
 }
 function frameAt(t) {
   const eps = 0.25 / S.fps;
@@ -143,7 +145,7 @@ function onVideoFrame(session) {
         const known = [23.976, 24, 25, 29.97, 30, 48, 50, 59.94, 60, 120, 240];
         const near = known.reduce((a, b) => (Math.abs(b - f) < Math.abs(a - f) ? b : a));
         const fps = Math.abs(near - f) / f < 0.03 ? near : f;
-        if (Math.abs(fps - S.fps) > 0.01) { S.fps = fps; S.frames = Math.max(1, Math.floor(video.duration * fps)); showMeta(); renderTicks(); }
+        if (Math.abs(fps - S.fps) > 0.01 && S.dur > 0) { S.fps = fps; S.frames = Math.max(1, Math.floor(S.dur * fps)); showMeta(); renderTicks(); }
       }
     }
     S.lastMediaTime = meta.mediaTime;
@@ -161,16 +163,17 @@ let lastRender = '';
 function render() {
   const busy = S.inFlight || S.pendingT != null || S.scrubbing;
   const f = S.playing ? S.shown : (busy ? S.cur : S.shown);
-  const t = S.ready ? frameStart(f) : 0;
+  let t = S.ready ? frameStart(f) : 0;
+  if (S.dur > 0 && t > S.dur) t = NaN; // never show a time past the end
   const x = splitTime(t);
   const key = f + '|' + S.frames + '|' + S.ready;
   if (key === lastRender) return;
   lastRender = key;
-  $('tc').firstChild.nodeValue = `${pad(x.h)}:${pad(x.m)}:${pad(x.s)}`;
-  $('tc').lastChild.textContent = '.' + pad(x.cs);
+  $('tc').firstChild.nodeValue = x ? `${pad(x.h)}:${pad(x.m)}:${pad(x.s)}` : '--:--';
+  $('tc').lastChild.textContent = x ? '.' + pad(x.cs) : '';
   $('frameNo').textContent = 'F ' + fmtInt(f);
   $('frameTot').textContent = ' / ' + fmtInt(lastFrame());
-  const pct = S.frames > 1 ? (f / lastFrame()) * 100 : 0;
+  const pct = S.frames > 1 ? clamp((f / lastFrame()) * 100, 0, 100) : 0;
   $('tlDone').style.width = pct + '%';
   $('tlHead').style.left = pct + '%';
 }
@@ -210,7 +213,7 @@ async function openFile(file) {
   Object.assign(S, {
     // Same file = same id, even after a reload, so kept captures still link to it.
     vid: [file.name, file.size, file.lastModified].join('|'), name: file.name.replace(/\.[^.]+$/, '') || 'video',
-    times: null, fps: 30, fpsGuess: true, frames: 0, cur: 0, shown: 0,
+    times: null, info: null, fps: 30, fpsGuess: true, frames: 0, dur: 0, cur: 0, shown: 0,
     inFlight: false, pendingT: null, playing: false, lastMediaTime: null, lastPresented: null,
   });
   setRot(0);
@@ -238,11 +241,10 @@ async function openFile(file) {
   try {
     const [info] = await Promise.all([infoP, metaP]);
     if (session !== S.session) return;
-    if (info) {
-      S.times = info.times; S.fps = info.fps; S.frames = info.frames; S.fpsGuess = false;
-    } else {
-      S.frames = Math.max(1, Math.floor(video.duration * S.fps));
-    }
+    S.dur = await realDuration(info);
+    if (session !== S.session) return;
+    applyTiming(info);
+    S.info = S.times ? info : null; // the decoder needs the frame index, and only when it matched the video
     showMeta();
     setReady(true);
     if (hasRVFC) video.requestVideoFrameCallback(onVideoFrame(session));
@@ -262,13 +264,70 @@ async function openFile(file) {
   }
 }
 
+// The real length in seconds. Some files first report Infinity/NaN: then wait a moment
+// for durationchange, then try the file's own frame index, then the "seek far" trick.
+async function realDuration(info) {
+  const ok = () => isFinite(video.duration) && video.duration > 0;
+  if (ok()) return video.duration;
+  const waitFor = (ms) => new Promise((res) => {
+    const done = () => { clearTimeout(tm); video.removeEventListener('durationchange', done); video.removeEventListener('timeupdate', done); res(); };
+    const tm = setTimeout(done, ms);
+    video.addEventListener('durationchange', done);
+    video.addEventListener('timeupdate', done);
+  });
+  await waitFor(800);
+  if (ok()) return video.duration;
+  if (info && info.times.length) {
+    const a = info.times, end = a[a.length - 1] + (a.length > 1 ? a[a.length - 1] - a[a.length - 2] : 1 / info.fps);
+    if (okTime(end) && end > 0) return end;
+  }
+  try { video.currentTime = 1e7; } catch (e) { /* ignore */ }
+  await waitFor(3000);
+  const d = ok() ? video.duration : 0;
+  try { video.currentTime = 0; } catch (e) { /* ignore */ }
+  return d;
+}
+
+// Frame list from the file's index, kept only where it agrees with the real length.
+function applyTiming(info) {
+  const d = S.dur;
+  if (info && d > 0) {
+    const tol = Math.max(0.5, 2 / info.fps);
+    const keep = Array.from(info.times).filter((t) => isFinite(t) && t > -tol && t < d + tol / 4);
+    // Most frames must fit; if not, the index is not trustworthy.
+    if (keep.length >= 2 && keep.length >= info.frames * 0.9) {
+      S.times = Float64Array.from(keep, (t) => Math.max(0, t));
+      S.frames = S.times.length;
+      S.fps = (info.frames === S.frames) ? info.fps : S.frames / d;
+      S.fpsGuess = false;
+      return;
+    }
+    console.warn('mp4info: frame times do not match the video length, using an estimate');
+    S.fps = info.fps > 0 && info.fps < 1000 ? info.fps : 30;
+  } else if (info && !(d > 0)) {
+    S.times = info.times; S.fps = info.fps; S.frames = info.frames; S.fpsGuess = false;
+    return;
+  }
+  S.times = null;
+  S.frames = d > 0 ? Math.max(1, Math.floor(d * S.fps)) : 1;
+}
+
+// A file that first said Infinity may report its real length later.
+video.addEventListener('durationchange', () => {
+  const d = video.duration;
+  if (!S.ready || !(isFinite(d) && d > 0) || Math.abs(d - S.dur) < 0.01) return;
+  S.dur = d;
+  if (!S.times) { S.frames = Math.max(1, Math.floor(d * S.fps)); S.cur = Math.min(S.cur, lastFrame()); S.shown = Math.min(S.shown, lastFrame()); }
+  showMeta(); renderTicks(); render();
+});
+
 function showMeta() {
   if (!S.file) return;
   const w = video.videoWidth, h = video.videoHeight;
   const parts = [];
   if (w && h) parts.push(`${w}×${h}`);
   parts.push((S.fpsGuess ? '~' : '') + fmtFps(S.fps));
-  if (isFinite(video.duration) && matchMedia('(min-width:900px)').matches) parts.push(clock(video.duration));
+  if (S.dur > 0 && matchMedia('(min-width:900px)').matches) parts.push(clock(S.dur));
   parts.push(fmtBytes(S.file.size));
   $('fileMeta').textContent = parts.join(' · ');
 }
@@ -421,6 +480,9 @@ document.querySelectorAll('.pop > button').forEach((btn) => btn.addEventListener
   const pop = btn.parentElement;
   closePops(pop);
   togglePanel(btn, pop, 'open');
+  // centre the menu over its button on a whole pixel (a -50% transform can land on half a pixel and blur the text)
+  const menu = pop.querySelector('.popmenu');
+  if (menu && pop.classList.contains('open')) menu.style.left = Math.round((btn.offsetWidth - menu.offsetWidth) / 2) + 'px';
 }));
 document.addEventListener('pointerdown', (e) => { if (!e.target.closest('.pop')) closePops(); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePops(); });
@@ -757,7 +819,7 @@ async function convert(blob, fmt) {
   return out;
 }
 function fileName(c, fmt, used) {
-  const x = splitTime(c.time);
+  const x = splitTime(c.time) || { h: 0, m: 0, s: 0 };
   const stem = `${c.base}_${pad(x.h)}-${pad(x.m)}-${pad(x.s)}_f${c.frame}`;
   const ext = fmt === 'jpeg' ? '.jpg' : '.png';
   let name = stem + ext, k = 2;
@@ -920,8 +982,12 @@ function curRange() {
 // --- scoring the frame that is on screen ---
 let scoreCv = null, scoreCtx = null, scoreY = null;
 function scoreNow() {
-  const w = video.videoWidth, h = video.videoHeight;
-  if (!w || !h || video.readyState < 2) return NaN;
+  if (video.readyState < 2) return NaN;
+  return scoreImage(video, video.videoWidth, video.videoHeight);
+}
+// Score any picture: the video element or a decoded VideoFrame.
+function scoreImage(src, w, h) {
+  if (!w || !h) return NaN;
   const cw = Math.min(w, 320), ch = Math.max(3, Math.round((cw * h) / w));
   if (!scoreCv) scoreCv = document.createElement('canvas');
   if (scoreCv.width !== cw || scoreCv.height !== ch || !scoreCtx) {
@@ -930,7 +996,7 @@ function scoreNow() {
     scoreY = new Float32Array(cw * ch);
   }
   let d;
-  try { scoreCtx.drawImage(video, 0, 0, cw, ch); d = scoreCtx.getImageData(0, 0, cw, ch).data; } catch (e) { return NaN; }
+  try { scoreCtx.drawImage(src, 0, 0, cw, ch); d = scoreCtx.getImageData(0, 0, cw, ch).data; } catch (e) { return NaN; }
   const y = scoreY, n = cw * ch;
   for (let i = 0, j = 0; i < n; i++, j += 4) y[i] = 0.299 * d[j] + 0.587 * d[j + 1] + 0.114 * d[j + 2];
   let sum = 0, sq = 0, cnt = 0;
@@ -947,13 +1013,36 @@ function scoreNow() {
 }
 
 // --- moving the video around while a job runs ---
-function seekWait(t) {
+// Resolves true when the frame loaded, false when it took longer than ms.
+function seekWait(t, ms = 4000) {
   return new Promise((res) => {
     let done = false;
-    const fin = () => { if (done) return; done = true; clearTimeout(to); video.removeEventListener('seeked', fin); res(); };
-    const to = setTimeout(fin, 4000);
-    video.addEventListener('seeked', fin);
-    try { video.currentTime = t; } catch (e) { fin(); }
+    const fin = (ok) => { if (done) return; done = true; clearTimeout(to); video.removeEventListener('seeked', onSeeked); res(ok); };
+    const onSeeked = () => fin(true);
+    const to = setTimeout(() => fin(false), ms);
+    video.addEventListener('seeked', onSeeked);
+    try { video.currentTime = t; } catch (e) { fin(false); }
+  });
+}
+// Jump to time t and wait until that frame is loaded and painted. Resolves false when it took
+// longer than ms (the caller skips that frame). The paint callback is set up before the jump,
+// because the browser often paints the new frame before it reports "seeked".
+function loadFrame(t, ms) {
+  return new Promise((res) => {
+    let done = false, seeked = false, shown = false, grace = null;
+    const fin = (ok) => {
+      if (done) return; done = true; clearTimeout(to); clearTimeout(grace);
+      video.removeEventListener('seeked', onSeeked); res(ok);
+    };
+    const onSeeked = () => {
+      seeked = true;
+      if (shown || !hasRVFC) return fin(true);
+      grace = setTimeout(() => fin(true), 60); // painted but no callback (some phones): go on
+    };
+    const to = setTimeout(() => fin(false), ms);
+    if (hasRVFC) video.requestVideoFrameCallback(() => { shown = true; if (seeked) fin(true); });
+    video.addEventListener('seeked', onSeeked);
+    try { video.currentTime = t; } catch (e) { fin(false); }
   });
 }
 // Wait until the new frame is really painted (needed on iPhone), but never long.
@@ -984,163 +1073,225 @@ function endJob(job) {
   lastRender = ''; render();
 }
 // Any user action (step, scrub, play, capture, open) stops a running job straight away.
-function stopScan() {
+// back = true (the Stop button) also returns to the frame you were on before the scan.
+function stopScan(back = false) {
   const job = SH.job;
   if (!job) return;
   job.stop = true;
   SH.job = null;
   try { video.pause(); } catch (e) { /* ignore */ }
   video.playbackRate = job.rate; video.muted = job.muted;
+  // the scan moved the video on its own: hand control back to the normal seek queue
+  S.playing = false; S.inFlight = false; S.pendingT = null;
+  S.shown = frameAt(video.currentTime);
+  S.cur = S.shown;
+  if (back) seekFrame(job.from);
   setMsg('Stopped');
   updateSharpUI();
+  lastRender = ''; render();
 }
 
-// Score frames from a to b.
-// Fast way (long ranges): play the video muted at high speed and score whatever frames the
-// browser paints ("skim"). Phones drop many frames at high speed, so a second step ("refine")
-// seeks only to the unscored frames right next to each likely sharp spot. Frames far from any
-// sharp spot are never visited, so a long video costs one fast play-through plus a few seeks.
+// Fast way (MP4 / MOV with a frame index): read each frame's data straight from the file and
+// decode it with the browser's video decoder (WebCodecs), in order, without touching the video
+// on screen. Every frame in the range gets scored, each decoded once.
+// Returns true = done, false = stopped, null = not possible here (the caller jumps to frames instead).
+const DEC_STALL = 4000;       // ms without a new frame: the decoder is stuck, give up on it
+async function decodeScan(job, a, b, label) {
+  const info = S.info;
+  if (!info || !info.samples || !info.codec || !('VideoDecoder' in window) || !S.file) return null;
+  const sm = info.samples, n = sm.sizes.length;
+  const config = { codec: info.codec.codec, codedWidth: info.codec.width, codedHeight: info.codec.height, description: info.codec.description };
+  try { if (!(await VideoDecoder.isConfigSupported(config)).supported) return null; } catch (e) { return null; }
+  if (job.stop) return false;
+
+  // which samples to decode: every frame shown in [a, b], starting from the keyframe before them
+  const eps = 0.25 / S.fps;
+  const tA = frameStart(a) - eps, tB = frameStart(b) + eps;
+  let lo = Infinity, hi = -1, want = 0;
+  for (let i = 0; i < n; i++) { const t = sm.cts[i]; if (t >= tA && t <= tB) { if (i < lo) lo = i; hi = i; want++; } }
+  if (hi < 0) return null;
+  while (lo > 0 && !sm.sync[lo]) lo--;
+
+  const scores = sharpScores();
+  let got = 0, failed = null, lastOut = performance.now();
+  const dec = new VideoDecoder({
+    output: (fr) => {
+      lastOut = performance.now();
+      try {
+        const t = fr.timestamp / 1e6;
+        if (!job.stop && t >= tA && t <= tB) {
+          const f = frameAt(t);
+          const v = scoreImage(fr, fr.displayWidth, fr.displayHeight);
+          if (f >= a && f <= b && isNum(v)) scores[f] = v;
+          got++;
+          showProgress(job, (got / want) * 100, label);
+        }
+      } finally { fr.close(); }
+    },
+    error: (e) => { failed = failed || e || 'decoder error'; },
+  });
+  const stalled = () => performance.now() - lastOut > DEC_STALL;
+  const waitQueue = () => new Promise((r) => { const tm = setTimeout(r, 50); dec.ondequeue = () => { clearTimeout(tm); r(); }; });
+  try {
+    dec.configure(config);
+    let i = lo;
+    while (i <= hi && !job.stop && !failed) {
+      // read a block of neighbouring frames in one go (at most 8 MB)
+      let j = i, start = sm.offsets[i], end = start + sm.sizes[i];
+      while (j + 1 <= hi) {
+        const o = sm.offsets[j + 1], e = o + sm.sizes[j + 1];
+        if (o < end || o - end > (1 << 20) || e - start > (8 << 20)) break;
+        j++; end = e;
+      }
+      const buf = new Uint8Array(await S.file.slice(start, end).arrayBuffer());
+      if (buf.length < end - start) { failed = 'short read'; break; }
+      for (let k = i; k <= j && !job.stop && !failed; k++) {
+        while (dec.decodeQueueSize > 12 && !job.stop && !failed) {
+          await waitQueue();
+          if (stalled()) failed = 'stalled';
+        }
+        if (job.stop || failed) break;
+        const o = sm.offsets[k] - start;
+        dec.decode(new EncodedVideoChunk({
+          type: sm.sync[k] ? 'key' : 'delta', timestamp: Math.round(sm.cts[k] * 1e6), data: buf.subarray(o, o + sm.sizes[k]),
+        }));
+        lastOut = Math.max(lastOut, performance.now() - DEC_STALL / 2); // feeding counts as alive for a moment
+      }
+      i = j + 1;
+    }
+    if (!job.stop && !failed) {
+      let flushed = false;
+      dec.flush().then(() => { flushed = true; }, (e) => { failed = failed || e; });
+      while (!flushed && !failed && !job.stop) { await sleep(50); if (stalled()) failed = 'stalled'; }
+    }
+  } catch (e) { failed = failed || e; }
+  try { dec.close(); } catch (e) { /* already closed */ }
+  if (job.stop) return false;
+  // Decoded and seeked frames can score a little differently (colour conversion), so never mix
+  // them: when the decoder gives up, clear the range and let the caller score it all by seeking.
+  if (failed || got < want * 0.9) {
+    console.warn('Find sharp: decoder gave up, jumping to frames instead:', failed || `${got}/${want} frames`);
+    for (let f = a; f <= b; f++) scores[f] = NaN;
+    return null;
+  }
+  // frames the decoder never gave back (rare): score 0 so they never count as sharp
+  for (let f = a; f <= b; f++) if (!isNum(scores[f])) scores[f] = 0;
+  return true;
+}
+
+// Score frames from a to b, without playing the video: jump straight to frames and score each one.
+// Pass 1 ("coarse") jumps to every Nth frame. Pass 2 ("refine") jumps to the frames right next to
+// each likely sharp spot, so the real sharpest frame is found. Frames far from any sharp spot are
+// never visited. A frame that does not load within FRAME_WAIT ms is skipped, never waited on.
 // full = true scores every frame (used by "Sharpest nearby", which only looks at ~1 second).
-// Skim speed adjusts itself: it speeds up while every frame gets scored and slows down when
-// the device starts skipping frames, so it runs as fast as this device can without missing much.
-const SKIM_MIN = 0.5, SKIM_MAX = 8;
-let skimRate = 2;             // remembered between scans: the last speed that worked on this device
-const REFINE_MAX = 600;       // most frames the refine step may seek to
-const FILL_ALL_MAX = 400;     // if this few frames were skipped, check every one of them
+const FRAME_WAIT = 1200;      // ms to wait for one frame before skipping it
+const MAX_SKIPS = 12;         // this many skipped frames in a row: the video stopped answering, give up
+const COARSE_MAX = 4000;      // most frames pass 1 may visit (longer videos use a bigger step)
+const REFINE_MAX = 1500;      // most frames the refine step may visit
+const FILL_ALL_MAX = 400;     // if this few frames are left unscored, check every one of them
 function sweptArr() {
   if (!SH.swept || SH.swept.length !== S.frames || SH.sweptVid !== S.vid) { SH.swept = new Uint8Array(S.frames); SH.sweptVid = S.vid; }
   return SH.swept;
 }
 async function scanFrames(job, a, b, label, full = false) {
   const scores = sharpScores();
-  const swept = sweptArr();
-  const put = (f, v) => { if (f >= a && f <= b && isNum(v) && !isNum(scores[f])) scores[f] = v; };
-  let shown = -1;
-  const progress = (pct, txt = label) => {
-    pct = clamp(Math.floor(pct), 0, 100);
-    if (pct === shown) return;
-    shown = pct;
-    setMsg(`${txt} ${pct}%`);
-    if (job.kind === 'find' || job.kind === 'cap') setRunText(job, `Stop ${pct}%`);
-  };
+  b = Math.min(b, lastFrame()); // never past the real end
+  if (b < a) return true;
+  const span = b - a + 1;
+  let skippedInRow = 0;
 
-  // --- seek to every frame (short ranges) ---
-  const seekAll = async (list, txt) => {
+  // Score frame i. Returns false when the job should end (stopped, or the video stopped answering).
+  const visit = async (i) => {
+    if (isNum(scores[i])) return true;
+    const t = seekTimeFor(i);
+    if (S.dur > 0 && t > S.dur) { scores[i] = 0; return true; }
+    const ok = await loadFrame(t, FRAME_WAIT);
+    if (job.stop) return false;
+    if (!ok) {
+      scores[i] = 0; // could not load in time: skip it (0 = never a sharp mark)
+      if (++skippedInRow >= MAX_SKIPS) { job.note = 'Video stopped answering · press Find sharp to try again'; return false; }
+      return true;
+    }
+    skippedInRow = 0;
+    const v = scoreNow();
+    const f = frameAt(video.currentTime);
+    if (f >= a && f <= b && isNum(v) && !isNum(scores[f])) scores[f] = v;
+    if (!isNum(scores[i])) scores[i] = isNum(v) ? v : 0; // landed one off (iPhone): close enough
+    return true;
+  };
+  const runList = async (list, from, to) => {
     for (let k = 0; k < list.length; k++) {
-      if (job.stop) return false;
-      const i = list[k];
-      if (isNum(scores[i])) continue;
-      await seekWait(seekTimeFor(i)); await painted();
-      if (job.stop) return false;
-      const v = scoreNow();
-      put(frameAt(video.currentTime), v);
-      if (!isNum(scores[i])) put(i, isNum(v) ? v : 0); // landed one off (iPhone): close enough, never loop forever
-      progress(((k + 1) / list.length) * 100, txt);
+      if (!(await visit(list[k]))) return false;
+      showProgress(job, from + ((k + 1) / list.length) * (to - from), label);
     }
     return true;
   };
-  if (full || !hasRVFC || b - a < 24) {
+
+  showProgress(job, 0, label);
+  if (!full) {
+    const r = await decodeScan(job, a, b, label);
+    if (r === true) { showProgress(job, 100, label); const sw = sweptArr(); for (let j = a; j <= b; j++) sw[j] = 1; }
+    if (r !== null) return r;
+    job.pct = -1; showProgress(job, 0, label); // decoder not possible: jump to frames instead
+  }
+  if (full) {
+    // a window only partly scored (e.g. at the edge of a decoded range): rescore all of it the same way
+    let some = false, all = true;
+    for (let i = a; i <= b; i++) { if (isNum(scores[i])) some = true; else all = false; }
+    if (some && !all) for (let i = a; i <= b; i++) scores[i] = NaN;
     const list = [];
     for (let i = a; i <= b; i++) if (!isNum(scores[i])) list.push(i);
-    progress(0);
-    const ok = await seekAll(list, label);
-    if (ok) for (let i = a; i <= b; i++) swept[i] = 1;
+    const ok = await runList(list, 0, 100);
+    if (ok) { const sw = sweptArr(); for (let j = a; j <= b; j++) sw[j] = 1; }
     return ok;
   }
 
-  // --- skim: fast muted play-through, picks up where an earlier (stopped) skim ended ---
-  let from = a; while (from <= b && swept[from]) from++;
-  if (from <= b) {
-    const span = b - a + 1;
-    let lastF = from;          // last frame we got a score for
-    progress(((from - a) / span) * 100);
-    video.muted = true;
-    for (let tries = 0; tries < 6 && lastF < b && !job.stop; tries++) {
-      await seekWait(seekTimeFor(lastF)); await painted();
-      if (job.stop) break;
-      put(frameAt(video.currentTime), scoreNow());
-      video.playbackRate = skimRate;
-      const before = lastF;
-      let got = 0, fromF = lastF; // frames scored / where this measuring window started
-      await new Promise((res) => {
-        let over = false, idle = null;
-        const fin = () => {
-          if (over) return; over = true; clearTimeout(idle);
-          video.removeEventListener('pause', fin); video.removeEventListener('ended', fin); res();
-        };
-        // the phone can stall silently: if no frame arrives for 3 s, give up this run and restart from lastF
-        const watch = () => { clearTimeout(idle); idle = setTimeout(() => { try { video.pause(); } catch (e) { /* ignore */ } fin(); }, 3000); };
-        const cb = (now, meta) => {
-          if (over) return;
-          if (job.stop) return fin();
-          const f = frameAt(meta.mediaTime);
-          if (f >= lastF) {
-            for (let i = lastF; i <= Math.min(f, b); i++) swept[i] = 1;
-            lastF = Math.min(f, b);
-          }
-          put(f, scoreNow());
-          progress(((lastF - a) / span) * 100);
-          // every ~20 frames: how many were skipped? adjust speed
-          got++;
-          const moved = f - fromF;
-          if (moved >= 20) {
-            const missed = 1 - got / moved;
-            if (missed > 0.12) skimRate = Math.max(SKIM_MIN, skimRate * 0.75);
-            else if (missed < 0.03) skimRate = Math.min(SKIM_MAX, skimRate * 1.25);
-            if (Math.abs(video.playbackRate - skimRate) > 0.01) video.playbackRate = skimRate;
-            got = 0; fromF = f;
-          }
-          watch();
-          if (f >= b) { video.pause(); return fin(); }
-          video.requestVideoFrameCallback(cb);
-        };
-        video.addEventListener('pause', fin);
-        video.addEventListener('ended', fin);
-        video.requestVideoFrameCallback(cb);
-        watch();
-        const p = video.play();
-        if (p && p.catch) p.catch(fin);
-      });
-      if (!video.paused) video.pause();
-      if (video.ended || lastF >= b - 1) { for (let i = lastF; i <= b; i++) swept[i] = 1; lastF = b; }
-      if (lastF > before) tries = 0; // it moved: keep going as long as it moves
-    }
-    video.playbackRate = job.rate;
-    if (job.stop) return false;
-    if (lastF < b) { job.note = 'Video stalled · press Find sharp to continue'; return false; }
-  }
+  // --- pass 1: every Nth frame ---
+  const R = Math.max(2, Math.round(S.fps / 10));       // about 1/10 s
+  const N = Math.max(R, Math.ceil(span / COARSE_MAX)); // step between frames in pass 1
+  const coarse = [];
+  for (let i = a; i <= b; i += N) if (!isNum(scores[i])) coarse.push(i);
+  if (coarse[coarse.length - 1] !== b && !isNum(scores[b])) coarse.push(b);
+  if (!(await runList(coarse, 0, 80))) return false;
 
-  // --- refine: score the unscored neighbours of each likely sharp spot ---
+  // --- pass 2: the unscored neighbours of each local high point ---
   const want = [];
   const seen = new Set();
-  const R = Math.max(2, Math.round(S.fps / 10));
+  const W = Math.max(R, N);
   let i = a;
   while (i <= b && want.length < REFINE_MAX) {
-    // walk scored frames; a local high point of the skim curve is a candidate
     if (isNum(scores[i])) {
       let p = i - 1; while (p >= a && !isNum(scores[p])) p--;
       let n = i + 1; while (n <= b && !isNum(scores[n])) n++;
       const hiL = p < a || scores[i] >= scores[p];
       const hiR = n > b || scores[i] >= scores[n];
       if (hiL && hiR && scores[i] > 1) {
-        const lo = Math.max(a, Math.max(p + 1, i - R)), hi = Math.min(b, Math.min(n - 1, i + R));
+        const lo = Math.max(a, Math.max(p + 1, i - W)), hi = Math.min(b, Math.min(n - 1, i + W));
         for (let j = lo; j <= hi; j++) if (!isNum(scores[j]) && !seen.has(j)) { seen.add(j); want.push(j); }
       }
       i = n;
     } else i++;
   }
-  // when only a few frames were skipped in total, just check all of them
+  // when only a few frames are left unscored, just check all of them
   const gaps = [];
   for (let j = a; j <= b && gaps.length <= FILL_ALL_MAX; j++) if (!isNum(scores[j])) gaps.push(j);
   if (gaps.length <= FILL_ALL_MAX) { want.length = 0; want.push(...gaps); }
-  if (!want.length) return true;
   want.sort((x, y) => x - y);
-  return seekAll(want, 'Refining');
+  const ok = await runList(want, 80, 100);
+  if (ok) { showProgress(job, 100, label); const sw = sweptArr(); for (let j = a; j <= b; j++) sw[j] = 1; }
+  return ok;
 }
-// Shows "Stop 45%" on whichever button is running the job.
-function setRunText(job, t) {
-  const el = job.kind === 'cap' ? $('capSharpBtn') : $('findBtn');
-  el.textContent = t;
+// Progress: "Scanning 45%" in the message, "Stop 45%" and a filling bar on the running button.
+function showProgress(job, pct, txt) {
+  pct = clamp(Math.floor(pct), 0, 100);
+  if (job.pct === pct) return;
+  job.pct = pct;
+  setMsg(`${txt} ${pct}%`);
+  if (job.kind === 'find' || job.kind === 'cap') {
+    const el = job.kind === 'cap' ? $('capSharpBtn') : $('findBtn');
+    el.textContent = `Stop ${pct}%`;
+    el.style.setProperty('--p', pct + '%');
+  }
 }
 
 // --- 1. Sharpest nearby ---
@@ -1320,7 +1471,7 @@ function peakMsg() {
 }
 async function findSharp() {
   if (!S.ready) return;
-  if (SH.job) { stopScan(); computePeaks(); renderSharp(); return; }
+  if (SH.job) { stopScan(true); computePeaks(); renderSharp(); return; }
   const { a, b } = curRange();
   SH.marks = true;
   const job = startJob('find');
@@ -1358,7 +1509,7 @@ $('pickSeg').addEventListener('click', (e) => { const b = e.target.closest('butt
 
 // --- 4. Capture every sharp frame in the range ---
 async function captureSharp() {
-  if (SH.job) { stopScan(); return; }
+  if (SH.job) { stopScan(true); return; }
   if (!S.ready) return;
   if (!rangeScanned()) {
     // not scanned yet: scan the range first, then capture what it found
@@ -1406,7 +1557,7 @@ function updateSharpUI() {
   const fb = $('findBtn');
   fb.disabled = !on || (job && job.kind !== 'find' && job.kind !== 'cap');
   fb.classList.toggle('run', !!job && job.kind === 'find');
-  if (!(job && job.kind === 'find')) fb.textContent = 'Find sharp';
+  if (!(job && job.kind === 'find')) { fb.textContent = 'Find sharp'; fb.style.removeProperty('--p'); }
   else if (!/^Stop/.test(fb.textContent)) fb.textContent = 'Stop';
   $('marksBtn').disabled = !on || !!job;
   $('marksBtn').classList.toggle('on', SH.marks);
@@ -1414,8 +1565,10 @@ function updateSharpUI() {
   $('pickPopVal').textContent = SH.pick[0].toUpperCase() + SH.pick.slice(1);
   $('pickPopBtn').disabled = !on;
   const cb = $('capSharpBtn');
-  if (job && job.kind === 'cap') { cb.textContent = 'Stop'; cb.disabled = false; }
+  cb.classList.toggle('run', !!job && job.kind === 'cap');
+  if (job && job.kind === 'cap') { if (!/^Stop/.test(cb.textContent)) cb.textContent = 'Stop'; cb.disabled = false; }
   else {
+    cb.style.removeProperty('--p');
     const scanned = on && rangeScanned();
     const n = scanned && SH.vid === S.vid ? uncapturedPeaks().length : 0;
     const inRange = SH.range.a != null || SH.range.b != null;

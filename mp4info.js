@@ -1,6 +1,8 @@
 // mp4info.js: reads frame timing from an MP4 / MOV file without loading the whole file.
 // It only reads small box headers and the "moov" index box (a few MB at most), using File.slice.
 // Result: { fps, frames, times } where times[i] is when frame i starts, in seconds.
+// When it can, it also returns { samples, codec }: where each frame's data sits in the file and
+// how to set up a decoder, so Find sharp can decode frames directly (much faster than seeking).
 'use strict';
 
 const Mp4Info = (() => {
@@ -87,6 +89,7 @@ const Mp4Info = (() => {
     let k = 0, t = 0;
     for (const [c, d] of runs) for (let j = 0; j < c; j++) { times[k++] = t; t += d; }
     const endTime = t;
+    const dts = times.slice(); // decode order, kept for the sample table
 
     // composition offsets (B-frames) -> presentation times
     const ctts = child(dv, stbl, 'ctts');
@@ -96,7 +99,9 @@ const Mp4Info = (() => {
       let s = 0;
       for (let i = 0; i < cn && s < total; i++) {
         const c = dv.getUint32(ctts.start + 8 + i * 8);
-        const off = cv === 1 ? dv.getInt32(ctts.start + 12 + i * 8) : dv.getUint32(ctts.start + 12 + i * 8);
+        // Always signed: iPhone/QuickTime files write negative offsets even in version 0.
+        // Reading them unsigned turns -20 ticks into ~2^32 ticks (about 1988 hours).
+        const off = dv.getInt32(ctts.start + 12 + i * 8);
         for (let j = 0; j < c && s < total; j++) times[s++] += off;
       }
     }
@@ -118,16 +123,91 @@ const Mp4Info = (() => {
       }
     }
 
+    // presentation time of each sample, still in decode order (for the decoder)
+    const cts = new Float64Array(total);
+    for (let i = 0; i < total; i++) cts[i] = (times[i] - shift) / timescale;
     times.sort();
     const secs = new Float64Array(total);
     for (let i = 0; i < total; i++) secs[i] = (times[i] - shift) / timescale;
+    let samples = null, codec = null;
+    try { samples = sampleTable(dv, stbl, total, cts); codec = codecInfo(dv, stbl); } catch (e) { samples = codec = null; }
 
     // most common delta -> nominal fps
     let best = runs[0][1], bestC = 0;
     for (const [c, d] of runs) if (c > bestC && d > 0) { best = d; bestC = c; }
     const fps = best > 0 ? timescale / best : total / (endTime / timescale);
 
-    return { fps, frames: total, times: secs };
+    return { fps, frames: total, times: secs, samples, codec };
+  }
+
+  // Where each sample (frame) sits in the file, its size, and whether it is a keyframe.
+  function sampleTable(dv, stbl, total, cts) {
+    const stsz = child(dv, stbl, 'stsz'), stsc = child(dv, stbl, 'stsc');
+    const big = !child(dv, stbl, 'stco');
+    const stco = child(dv, stbl, big ? 'co64' : 'stco');
+    if (!stsz || !stsc || !stco) return null;
+    const sizes = new Uint32Array(total);
+    const fixed = dv.getUint32(stsz.start + 4), sc = dv.getUint32(stsz.start + 8);
+    if (sc !== total) return null;
+    for (let i = 0; i < total; i++) sizes[i] = fixed || dv.getUint32(stsz.start + 12 + i * 4);
+    const nChunks = dv.getUint32(stco.start + 4);
+    const chunk = (c) => (big ? dv.getUint32(stco.start + 8 + c * 8) * 4294967296 + dv.getUint32(stco.start + 12 + c * 8)
+      : dv.getUint32(stco.start + 8 + c * 4));
+    const nRuns = dv.getUint32(stsc.start + 4);
+    const offsets = new Float64Array(total);
+    let s = 0;
+    for (let r = 0; r < nRuns && s < total; r++) {
+      const first = dv.getUint32(stsc.start + 8 + r * 12) - 1;
+      const per = dv.getUint32(stsc.start + 12 + r * 12);
+      const last = r + 1 < nRuns ? dv.getUint32(stsc.start + 8 + (r + 1) * 12) - 1 : nChunks;
+      for (let c = first; c < last && c < nChunks && s < total; c++) {
+        let off = chunk(c);
+        for (let j = 0; j < per && s < total; j++) { offsets[s] = off; off += sizes[s]; s++; }
+      }
+    }
+    if (s !== total) return null;
+    const sync = new Uint8Array(total);
+    const stss = child(dv, stbl, 'stss');
+    if (stss) {
+      const n = dv.getUint32(stss.start + 4);
+      for (let i = 0; i < n; i++) { const k = dv.getUint32(stss.start + 8 + i * 4) - 1; if (k >= 0 && k < total) sync[k] = 1; }
+    } else sync.fill(1);
+    if (!sync[0]) return null;
+    return { offsets, sizes, sync, cts };
+  }
+
+  // Codec string + setup bytes for VideoDecoder (H.264, HEVC, AV1). null = not supported here.
+  function codecInfo(dv, stbl) {
+    const stsd = child(dv, stbl, 'stsd'); if (!stsd) return null;
+    const p = stsd.start + 8;
+    const size = dv.getUint32(p), kind = type(dv, p + 4);
+    const width = dv.getUint16(p + 32), height = dv.getUint16(p + 34);
+    const hex = (v) => v.toString(16).padStart(2, '0');
+    for (const b of boxes(dv, p + 86, p + size)) {
+      const bytes = new Uint8Array(dv.buffer, dv.byteOffset + b.start, b.end - b.start);
+      const description = bytes.slice();
+      if (b.type === 'avcC' && (kind === 'avc1' || kind === 'avc3')) {
+        return { codec: 'avc1.' + hex(bytes[1]) + hex(bytes[2]) + hex(bytes[3]), description, width, height };
+      }
+      if (b.type === 'hvcC' && (kind === 'hvc1' || kind === 'hev1')) {
+        const space = bytes[1] >> 6, tier = (bytes[1] >> 5) & 1, prof = bytes[1] & 31;
+        let compat = 0;
+        for (let i = 0; i < 4; i++) compat = (compat << 8) | bytes[2 + i];
+        let rev = 0;
+        for (let i = 0; i < 32; i++) { rev = (rev << 1) | (compat & 1); compat >>>= 1; }
+        const cons = Array.from(bytes.slice(6, 12));
+        while (cons.length && cons[cons.length - 1] === 0) cons.pop();
+        const codec = `${kind}.${['', 'A', 'B', 'C'][space]}${prof}.${(rev >>> 0).toString(16)}.${tier ? 'H' : 'L'}${bytes[12]}`
+          + cons.map((c) => '.' + c.toString(16).toUpperCase()).join('');
+        return { codec, description, width, height };
+      }
+      if (b.type === 'av1C' && kind === 'av01') {
+        const prof = bytes[1] >> 5, lvl = bytes[1] & 31, tier = bytes[2] >> 7;
+        const depth = (bytes[2] & 0x40) ? ((bytes[2] & 0x20) ? 12 : 10) : 8;
+        return { codec: `av01.${prof}.${String(lvl).padStart(2, '0')}${tier ? 'H' : 'M'}.${String(depth).padStart(2, '0')}`, description, width, height };
+      }
+    }
+    return null;
   }
 
   async function read(file) {
