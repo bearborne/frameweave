@@ -104,7 +104,6 @@ svg{display:block}
 .btn.sm.run{background:var(--gold);color:#15111c;border-color:var(--gold)}
 /* progress fill on a running Find sharp / Capture sharp button (--p set by the scan) */
 .btn.sm.run{background:linear-gradient(90deg,var(--gold) var(--p,100%),color-mix(in srgb,var(--gold) 45%,var(--raise)) var(--p,100%))}
-#nearStrip{width:124px;height:26px;border:1px solid var(--line);border-radius:4px;background:var(--panel);cursor:pointer}
 .smsg{font-size:11px;color:var(--muted);min-width:0;white-space:nowrap}
 .stepbox{grid-area:step;align-items:center;justify-content:center;gap:10px;padding:2px 0 8px}
 /* Capture sits in the exact middle: two equal-width sides around it */

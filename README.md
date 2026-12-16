@@ -17,7 +17,7 @@ Grab still pictures from videos, frame by frame. Works in Chrome on a PC and on 
 | Save | **Save all** → Save Images or Save to Files | **Save all to folder…** or **Download as .zip** |
 | Jump to the sharpest frame nearby | **Sharpest** | **Sharpest** or S |
 | Set range start / end | **[ Start** / **End ]** | [ / ] |
-| Show sharp marks | **Find sharp**, then **Marks** | **Find sharp**, or M |
+| Show sharp marks | **Find sharp** | **Find sharp** |
 | Next / previous sharp mark | drag the timeline (it snaps) | Shift + ← → |
 | Rotate the video 90° | **⟳** in the top bar | **⟳** or R (Shift + R turns back) |
 
@@ -26,7 +26,7 @@ Grab still pictures from videos, frame by frame. Works in Chrome on a PC and on 
 - Each frame can be captured only once per video. Trying again shows a warning and points at the existing thumbnail.
 - **PNG** keeps full quality. **JPG** makes smaller files. You can switch before saving.
 - **Sharpest** checks the frames half a second either side of where you are and jumps to the least blurry one. The little bar chart shows each frame's score (blue = sharpest, white = where you were); tap a bar to go there. If no frame clearly wins, it stays put and says so.
-- **Range + Find sharp** scores every frame between **[ Start** and **End ]** (no range = whole video) and puts blue dots on the timeline at the sharp frames. Brighter dots stand out the most. While **Marks** is on, dragging the timeline snaps onto a dot.
+- **Range + Find sharp** scores every frame between **[ Start** and **End ]** (no range = whole video) and puts gold dots on the timeline at the sharp frames. Brighter dots stand out the most. Dragging the timeline snaps onto a dot, and onto the red lines of frames you already captured.
 - **Few / Some / Many** sets how picky the marks are. **Capture N sharp** captures every marked frame in the range that isn't captured yet.
 - Any tap on play, step, the timeline or the shutter stops a running scan.
 - How sharpness is measured: each frame is shrunk, made grey, and every pixel is compared with its neighbours. Crisp edges score high, motion blur scores low. Scores are only compared between nearby frames of the same shot.

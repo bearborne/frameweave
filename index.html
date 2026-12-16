@@ -95,13 +95,11 @@
       </div>
 
       <div class="sharpbox" id="sharpBox">
-        <canvas id="nearStrip" width="124" height="26" hidden title="Sharpness of the nearby frames. Tap a bar to go there."></canvas>
         <span class="vsep pc"></span>
         <button type="button" class="btn sm xtra" id="findBtn" title="Score every frame in the range (or the whole video) and mark the sharp ones">Find sharp</button>
         <div class="seg range xtra" id="rangeSeg" role="group" aria-label="Range">
           <button type="button" data-r="sel" id="rangeBtn" title="First click: range start here. Second click: range end here. ([ and ] keys too)">Select range</button><button type="button" data-r="x" aria-label="Clear range" title="Clear range">&times;</button>
         </div>
-        <div class="seg range xtra" id="marksSeg"><button type="button" id="marksBtn" title="Show sharp marks on the timeline and snap to them (M)">Marks</button></div>
         <div class="pop xtra" id="pickPop">
           <button type="button" class="btn sm" id="pickPopBtn" aria-expanded="false" title="How picky: Best = only the single sharpest frame, Few = only standout frames">Keep <b id="pickPopVal">Some</b> <span class="caret">&#9662;</span></button>
           <div class="popmenu">

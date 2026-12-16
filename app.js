@@ -539,6 +539,33 @@ function setFmt(f, save = true) {
   document.querySelectorAll('#fmtSeg button').forEach((b) => b.classList.toggle('on', b.dataset.fmt === S.fmt));
   if (save) store('fw.fmt', S.fmt);
   updateSummary();
+  if (save) reencodeAll();
+}
+// Switching PNG/JPEG converts the captures you already have, one at a time, in the background.
+// Saving waits for this, so it never has to convert everything at the moment you tap Save
+// (on iPhone that took too long and the share sheet was refused).
+let reencoding = false;
+async function reencodeAll() {
+  if (reencoding) return;
+  reencoding = true;
+  try {
+    for (;;) {
+      const c = caps.find((x) => !x.gone && x.blob && !x.busy && x.fmt !== S.fmt);
+      if (!c) break;
+      const fmt = S.fmt;
+      c.busy = true;
+      if (c.el) c.el.classList.add('busy');
+      try {
+        c.blob = await convert(c.blob, fmt);
+        c.fmt = fmt;
+        keepCap(c);
+      } catch (e) { console.error('convert', e); }
+      c.busy = false;
+      if (c.el) c.el.classList.remove('busy');
+      updateSummary();
+      flushWaiters();
+    }
+  } finally { reencoding = false; flushWaiters(); }
 }
 $('fmtSeg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setFmt(b.dataset.fmt); });
 
@@ -548,8 +575,8 @@ function scrubTo(e) {
   const r = tl.getBoundingClientRect();
   const ratio = clamp((e.clientX - r.left) / r.width, 0, 1);
   let f = ratio * lastFrame();
-  const p = nearestPeak(f);
-  if (p != null && (Math.abs(p - f) / Math.max(1, lastFrame())) * r.width <= SNAP_PX) f = p; // snap to a sharp mark
+  const p = nearestMark(f);
+  if (p != null && (Math.abs(p - f) / Math.max(1, lastFrame())) * r.width <= SNAP_PX) f = p; // snap to a sharp mark or a capture
   seekFrame(f);
 }
 tl.addEventListener('pointerdown', (e) => {
@@ -826,11 +853,23 @@ let waiters = [];
 function flushWaiters() { if (caps.every((c) => !c.busy)) { const w = waiters; waiters = []; w.forEach((f) => f()); } }
 function allEncoded() { return caps.every((c) => !c.busy) ? Promise.resolve() : new Promise((r) => waiters.push(r)); }
 
+async function decodeImg(blob) {
+  if (window.createImageBitmap) { try { return await createImageBitmap(blob); } catch (e) { /* fall back below */ } }
+  const url = URL.createObjectURL(blob);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    return img;
+  } finally { setTimeout(() => URL.revokeObjectURL(url), 1000); }
+}
 async function convert(blob, fmt) {
-  const bmp = await createImageBitmap(blob);
+  const bmp = await decodeImg(blob);
   const cv = document.createElement('canvas');
-  cv.width = bmp.width; cv.height = bmp.height;
-  ctx2d(cv).drawImage(bmp, 0, 0);
+  cv.width = bmp.naturalWidth || bmp.width; cv.height = bmp.naturalHeight || bmp.height;
+  const g = ctx2d(cv);
+  if (fmt === 'jpeg') { g.fillStyle = '#000'; g.fillRect(0, 0, cv.width, cv.height); }
+  g.drawImage(bmp, 0, 0);
   bmp.close && bmp.close();
   const out = await new Promise((r) => cv.toBlob(r, fmt === 'jpeg' ? 'image/jpeg' : 'image/png', 0.95));
   cv.width = cv.height = 0;
@@ -967,7 +1006,6 @@ const SH = {
   range: { a: null, b: null },// range start / end frame (null = video start / end)
   picking: false,             // Select range was clicked once: the next click sets the end
   marks: false,               // show sharp marks on the timeline and snap to them
-  found: false,               // Find sharp has run on this video and found marks: show the Marks button
   pick: 'some',               // few | some | many
   peaks: [],                  // [{ f, r }] sharp frames in the range, sorted by frame (r = how much sharper than its neighbours)
   near: null,                 // last "Sharpest nearby" window { vid, a, b, best, center }
@@ -983,8 +1021,8 @@ const curFrame = () => (S.playing ? S.shown : S.cur);
 
 function resetSharp() {
   SH.vid = null; SH.scores = null; SH.range = { a: null, b: null }; SH.picking = false;
-  SH.peaks = []; SH.near = null; SH.marks = false; SH.swept = null; SH.found = false;
-  setMsg(''); drawStrip(); renderSharp(); updateSharpUI();
+  SH.peaks = []; SH.near = null; SH.marks = false; SH.swept = null;
+  setMsg(''); renderSharp(); updateSharpUI();
 }
 function sharpScores() {
   if (SH.vid !== S.vid || !SH.scores || SH.scores.length !== S.frames) {
@@ -1333,7 +1371,6 @@ async function sharpestNearby() {
   vals.sort((x, y) => x - y);
   const med = vals[vals.length >> 1] || 0;
   SH.near = { vid: S.vid, a, b, best, center };
-  drawStrip();
   if (!(s[best] > 1) || s[best] < med * 1.05) {
     seekFrame(center);
     setMsg('Nearby frames are about equally sharp');
@@ -1344,39 +1381,6 @@ async function sharpestNearby() {
   setMsg(d === 0 ? 'This frame is the sharpest nearby' : `Sharpest: F ${fmtInt(best)} (${d > 0 ? '+' : ''}${d})`);
 }
 
-// Little bar chart of the nearby scores. Blue = sharpest, white = where you started.
-function drawStrip() {
-  const cv = $('nearStrip');
-  const n = SH.near;
-  if (!n || n.vid !== S.vid || !SH.scores) { cv.hidden = true; return; }
-  cv.hidden = false;
-  const W = 124, H = 26, dpr = window.devicePixelRatio || 1;
-  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
-  const g = cv.getContext('2d');
-  g.scale(dpr, dpr);
-  g.clearRect(0, 0, W, H);
-  const s = SH.scores;
-  let mx = 0;
-  for (let i = n.a; i <= n.b; i++) if (s[i] > mx) mx = s[i];
-  const cnt = n.b - n.a + 1, bw = (W - 4) / cnt;
-  for (let i = n.a; i <= n.b; i++) {
-    const v = s[i];
-    if (!isNum(v) || !mx) continue;
-    const h = 2 + (v / mx) * (H - 6);
-    g.fillStyle = i === n.best ? '#c9a24a' : i === n.center ? '#ece3cf' : '#5e5470';
-    g.fillRect(2 + (i - n.a) * bw + bw * 0.15, H - 2 - h, Math.max(1, bw * 0.7), h);
-  }
-}
-$('nearStrip').addEventListener('click', (e) => {
-  const n = SH.near;
-  if (!n || n.vid !== S.vid || !S.ready) return;
-  stopScan();
-  const r = $('nearStrip').getBoundingClientRect();
-  const cnt = n.b - n.a + 1;
-  const i = clamp(n.a + Math.floor(((e.clientX - r.left - 2) / (r.width - 4)) * cnt), n.a, n.b);
-  if (!video.paused) video.pause();
-  seekFrame(i);
-});
 $('sharpBtn').addEventListener('click', sharpestNearby);
 
 // --- 2. Range ---
@@ -1472,6 +1476,12 @@ function nearestPeak(f) {
   if (lo > 0 && Math.abs(P[lo - 1].f - f) < Math.abs(best - f)) best = P[lo - 1].f;
   return best;
 }
+// nearest mark of either kind: a sharp frame found by Find sharp, or a captured frame
+function nearestMark(f) {
+  let best = nearestPeak(f);
+  for (const c of caps) if (c.vid === S.vid && (best == null || Math.abs(c.frame - f) < Math.abs(best - f))) best = c.frame;
+  return best;
+}
 function jumpPeak(dir) {
   if (!S.ready || !SH.marks || !SH.peaks.length) { toast('Turn on sharp marks first (Find sharp)'); return; }
   stopScan(); stopHold();
@@ -1499,27 +1509,11 @@ async function findSharp() {
   if (ok) seekFrame(job.from); // go back to where you were
   endJob(job);
   computePeaks();
-  if (SH.peaks.length) SH.found = true; // Marks button shows from now on
   renderSharp(); updateSharpUI();
   setMsg(ok ? peakMsg() : (job.note || 'Stopped') + (SH.peaks.length ? ' · ' + peakMsg() : ''));
 }
 $('findBtn').addEventListener('click', findSharp);
 
-function toggleMarks() {
-  if (!S.ready) return;
-  SH.marks = !SH.marks;
-  if (SH.marks && !SH.peaks.length && !SH.job) {
-    // nothing scored in this range yet: scan it now
-    const { a, b } = curRange();
-    const s = SH.scores;
-    let any = false;
-    if (s && SH.vid === S.vid) for (let i = a; i <= b && !any; i++) any = isNum(s[i]);
-    if (!any) { findSharp(); return; }
-  }
-  computePeaks(); renderSharp(); updateSharpUI();
-  setMsg(SH.marks ? peakMsg() : 'Marks hidden');
-}
-$('marksBtn').addEventListener('click', toggleMarks);
 
 function setPick(p, save = true) {
   SH.pick = PICK[p] ? p : 'some';
@@ -1582,9 +1576,6 @@ function updateSharpUI() {
   // once this range is scanned, the button offers a fresh scan instead
   if (!(job && job.kind === 'find')) { fb.textContent = on && rangeScanned() ? 'Refind sharp' : 'Find sharp'; fb.style.removeProperty('--p'); }
   else if (!/^Stop/.test(fb.textContent)) fb.textContent = 'Stop';
-  $('marksSeg').hidden = !on || !SH.found; // only useful once Find sharp has run
-  $('marksBtn').disabled = !on || !!job;
-  $('marksBtn').classList.toggle('on', SH.marks);
   document.querySelectorAll('#pickSeg button').forEach((b) => { b.disabled = !on; b.classList.toggle('on', b.dataset.pick === SH.pick); });
   $('pickPopVal').textContent = SH.pick[0].toUpperCase() + SH.pick.slice(1);
   $('pickPopBtn').disabled = !on;
@@ -1599,7 +1590,8 @@ function updateSharpUI() {
     cb.hidden = !scanned; // only offered after Find sharp has scanned this range
     cb.textContent = !scanned ? (inRange ? 'Capture sharp in range' : 'Capture sharp')
       : SH.pick === 'best' ? (n ? 'Capture sharpest' : 'Sharpest captured')
-      : `Capture ${fmtInt(n)} sharp`;
+      : n ? `Capture ${fmtInt(n)} sharp`
+      : SH.peaks.length ? 'All sharp captured' : 'No sharp frames here';
     cb.disabled = !on || !!job || (scanned && !n);
   }
 }
@@ -1666,8 +1658,6 @@ window.addEventListener('keydown', (e) => {
     e.preventDefault(); setRange('a');
   } else if (!e.repeat && e.code === 'BracketRight') {
     e.preventDefault(); setRange('b');
-  } else if (!e.repeat && e.code === 'KeyM') {
-    e.preventDefault(); toggleMarks();
   } else if (!e.repeat && e.code === 'KeyR') {
     e.preventDefault(); rotate(e.shiftKey ? -1 : 1);
   }
