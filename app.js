@@ -1160,10 +1160,12 @@ function stopScan(back = false) {
 const DEC_STALL = 4000;       // ms without a new frame: the decoder is stuck, give up on it
 async function decodeScan(job, a, b, label) {
   const info = S.info;
-  if (!info || !info.samples || !info.codec || !('VideoDecoder' in window) || !S.file) return null;
+  if (!('VideoDecoder' in window)) { job.why = 'no decoder'; return null; }
+  if (!info || !info.samples || !info.codec || !S.file) { job.why = 'no frame index'; return null; }
   const sm = info.samples, n = sm.sizes.length;
   const config = { codec: info.codec.codec, codedWidth: info.codec.width, codedHeight: info.codec.height, description: info.codec.description };
-  try { if (!(await VideoDecoder.isConfigSupported(config)).supported) return null; } catch (e) { return null; }
+  try { if (!(await VideoDecoder.isConfigSupported(config)).supported) { job.why = info.codec.codec.slice(0, 4) + ' not supported'; return null; } }
+  catch (e) { job.why = 'decoder check failed'; return null; }
   if (job.stop) return false;
 
   // which samples to decode: every frame shown in [a, b], starting from the keyframe before them
@@ -1171,7 +1173,7 @@ async function decodeScan(job, a, b, label) {
   const tA = frameStart(a) - eps, tB = frameStart(b) + eps;
   let lo = Infinity, hi = -1, want = 0;
   for (let i = 0; i < n; i++) { const t = sm.cts[i]; if (t >= tA && t <= tB) { if (i < lo) lo = i; hi = i; want++; } }
-  if (hi < 0) return null;
+  if (hi < 0) { job.why = 'no frames in range'; return null; }
   while (lo > 0 && !sm.sync[lo]) lo--;
 
   const scores = sharpScores();
@@ -1234,6 +1236,7 @@ async function decodeScan(job, a, b, label) {
   if (failed || got < want * 0.9) {
     console.warn('Find sharp: decoder gave up, jumping to frames instead:', failed || `${got}/${want} frames`);
     for (let f = a; f <= b; f++) scores[f] = NaN;
+    job.why = failed ? 'decoder ' + String(failed && failed.message || failed).slice(0, 24) : `decoded ${got}/${want}`;
     return null;
   }
   // frames the decoder never gave back (rare): score 0 so they never count as sharp
@@ -1248,9 +1251,8 @@ async function decodeScan(job, a, b, label) {
 // full = true scores every frame (used by "Sharpest nearby", which only looks at ~1 second).
 const FRAME_WAIT = 1200;      // ms to wait for one frame before skipping it
 const MAX_SKIPS = 12;         // this many skipped frames in a row: the video stopped answering, give up
-const COARSE_MAX = 4000;      // most frames pass 1 may visit (longer videos use a bigger step)
-const REFINE_MAX = 1500;      // most frames the refine step may visit
-const FILL_ALL_MAX = 400;     // if this few frames are left unscored, check every one of them
+const COARSE_MAX = 1200;      // most frames pass 1 may visit (longer videos use a bigger step)
+const FILL_ALL_MAX = 120;     // if this few frames are left unscored, check every one of them
 function sweptArr() {
   if (!SH.swept || SH.swept.length !== S.frames || SH.sweptVid !== S.vid) { SH.swept = new Uint8Array(S.frames); SH.sweptVid = S.vid; }
   return SH.swept;
@@ -1308,38 +1310,42 @@ async function scanFrames(job, a, b, label, full = false) {
     return ok;
   }
 
-  // --- pass 1: every Nth frame ---
-  const R = Math.max(2, Math.round(S.fps / 10));       // about 1/10 s
-  const N = Math.max(R, Math.ceil(span / COARSE_MAX)); // step between frames in pass 1
+  // --- pass 1: about 5 frames a second (each jump is slow on a phone, so keep them few) ---
+  const N = Math.max(Math.round(S.fps / 5), 2, Math.ceil(span / COARSE_MAX)); // step between frames in pass 1
   const coarse = [];
   for (let i = a; i <= b; i += N) if (!isNum(scores[i])) coarse.push(i);
   if (coarse[coarse.length - 1] !== b && !isNum(scores[b])) coarse.push(b);
-  if (!(await runList(coarse, 0, 80))) return false;
+  if (!(await runList(coarse, 0, 60))) return false;
 
-  // --- pass 2: the unscored neighbours of each local high point ---
+  // --- pass 2: around the best spots only, first every few frames, then every frame next to the best ---
   const want = [];
-  const seen = new Set();
-  const W = Math.max(R, N);
-  let i = a;
-  while (i <= b && want.length < REFINE_MAX) {
-    if (isNum(scores[i])) {
-      let p = i - 1; while (p >= a && !isNum(scores[p])) p--;
-      let n = i + 1; while (n <= b && !isNum(scores[n])) n++;
-      const hiL = p < a || scores[i] >= scores[p];
-      const hiR = n > b || scores[i] >= scores[n];
-      if (hiL && hiR && scores[i] > 1) {
-        const lo = Math.max(a, Math.max(p + 1, i - W)), hi = Math.min(b, Math.min(n - 1, i + W));
-        for (let j = lo; j <= hi; j++) if (!isNum(scores[j]) && !seen.has(j)) { seen.add(j); want.push(j); }
-      }
-      i = n;
-    } else i++;
-  }
-  // when only a few frames are left unscored, just check all of them
   const gaps = [];
   for (let j = a; j <= b && gaps.length <= FILL_ALL_MAX; j++) if (!isNum(scores[j])) gaps.push(j);
-  if (gaps.length <= FILL_ALL_MAX) { want.length = 0; want.push(...gaps); }
+  if (gaps.length <= FILL_ALL_MAX) {
+    want.push(...gaps); // only a few left: just check all of them
+  } else {
+    const spots = [];
+    for (let k = 0; k < coarse.length; k++) {
+      const i = coarse[k], v = scores[i];
+      const l = scores[coarse[k - 1]], r = scores[coarse[k + 1]];
+      if (v > 1 && !(l > v) && !(r > v)) spots.push(i);
+    }
+    spots.sort((x, y) => scores[y] - scores[x]);
+    spots.length = Math.min(spots.length, Math.max(4, Math.ceil(coarse.length / 6))); // about one close look per second
+    const S2 = Math.max(1, Math.round(N / 3));
+    for (const c of spots) {
+      if (job.stop) return false;
+      const mid = [];
+      for (let j = Math.max(a, c - N + S2); j <= Math.min(b, c + N - S2); j += S2) if (!isNum(scores[j])) mid.push(j);
+      for (const j of mid) if (!(await visit(j))) return false;
+      let best = c;
+      for (let j = Math.max(a, c - N); j <= Math.min(b, c + N); j++) if (scores[j] > scores[best]) best = j;
+      for (let j = Math.max(a, best - S2); j <= Math.min(b, best + S2); j++) if (!isNum(scores[j])) want.push(j);
+      showProgress(job, 60 + ((spots.indexOf(c) + 1) / spots.length) * 30, label);
+    }
+  }
   want.sort((x, y) => x - y);
-  const ok = await runList(want, 80, 100);
+  const ok = await runList(want, 90, 100);
   if (ok) { showProgress(job, 100, label); const sw = sweptArr(); for (let j = a; j <= b; j++) sw[j] = 1; }
   return ok;
 }
@@ -1514,7 +1520,7 @@ async function findSharp() {
   endJob(job);
   computePeaks();
   renderSharp(); updateSharpUI();
-  setMsg(ok ? peakMsg() : (job.note || 'Stopped') + (SH.peaks.length ? ' · ' + peakMsg() : ''));
+  setMsg((ok ? peakMsg() : (job.note || 'Stopped') + (SH.peaks.length ? ' · ' + peakMsg() : '')) + (job.why ? ` · slow scan: ${job.why}` : ''));
 }
 $('findBtn').addEventListener('click', findSharp);
 
