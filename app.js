@@ -493,7 +493,11 @@ document.querySelectorAll('.pop > button').forEach((btn) => btn.addEventListener
 }));
 document.addEventListener('pointerdown', (e) => { if (!e.target.closest('.pop')) closePops(); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePops(); });
-$('moreBtn').addEventListener('click', () => togglePanel($('moreBtn'), $('sharpBox'), 'more'));
+// phone: More opens the step slider (how many frames ← → jump) together with the sharpness tools
+$('moreBtn').addEventListener('click', () => {
+  togglePanel($('moreBtn'), $('sharpBox'), 'more');
+  $('stepBox').classList.toggle('open', $('sharpBox').classList.contains('more'));
+});
 // PC: the panel folds into a thin strip on the right (remembered); phone: it opens and closes below the video
 const isPC = () => matchMedia('(min-width:900px)').matches;
 function setFolded(f) {
@@ -1690,4 +1694,9 @@ render();
 checkKept();
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   navigator.serviceWorker.register('sw.js').catch((e) => console.warn('offline mode unavailable', e));
+  // a new version took over: reload once so it shows now, not on the next open
+  if (navigator.serviceWorker.controller) {
+    let reloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (!reloaded) { reloaded = true; location.reload(); } });
+  }
 }
