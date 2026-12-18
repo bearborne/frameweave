@@ -631,7 +631,9 @@
     if (!$('lyrQ').value) $('lyrQ').value = guessQuery();
     $('lyrHits').textContent = '';
     dlg.showModal();
-    $('lyrQ').focus();
+    // phones: no text box focused, so the keyboard stays down until you tap one.
+    // PC: straight into search, ready to type.
+    if (matchMedia('(pointer: coarse)').matches) { dlg.tabIndex = -1; dlg.focus(); } else $('lyrQ').focus();
   });
   const lrcTime = (t) => pad(Math.floor(t / 60)) + ':' + (t % 60).toFixed(2).padStart(5, '0');
   $('lyrCancel').addEventListener('click', () => dlg.close());
