@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <!-- Privacy: Sound mode may talk to lrclib.net (lyrics search) and huggingface.co (the listening model, downloaded once and kept on this device). Your videos and songs never leave the device. The Frames page (index.html) stays fully offline. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://lrclib.net https://huggingface.co https://*.huggingface.co https://*.hf.co; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; worker-src 'self'; manifest-src 'self'; font-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://lrclib.net https://huggingface.co https://*.huggingface.co https://*.hf.co; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; worker-src 'self'; manifest-src 'self'; font-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#15111c">
 <meta name="apple-mobile-web-app-title" content="Frameweave">
@@ -12,6 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="stylesheet" href="fonts/fonts.css">
 <link rel="stylesheet" href="app.css">
 </head>
 <body class="mode-sound">
@@ -95,6 +96,7 @@
         <div class="seg range" id="lookSize" role="group" aria-label="Size"><button type="button" data-s="S">S</button><button type="button" data-s="M">M</button><button type="button" data-s="L">L</button></div>
         <button type="button" class="link" id="lookPlace" title="Put the lyrics back to the bottom middle">Reset place</button>
       </div>
+      <div class="lookrow"><div class="seg range fonts" id="lookFonts" role="group" aria-label="Font"><button type="button" data-f="def">Default</button><button type="button" data-f="corm" class="f-corm">Cormorant</button><button type="button" data-f="cormi" class="f-cormi">Cormorant</button><button type="button" data-f="bodoni" class="f-bodoni">Bodoni</button><button type="button" data-f="cinzel" class="f-cinzel">Cinzel</button></div></div>
     </div>
     <div class="asrbar" id="asrBar" hidden>
       <div class="asrrow"><span id="asrText">Starting…</span><button type="button" class="link" id="asrStop">Stop</button></div>

@@ -337,6 +337,11 @@ body.mode-sound #main,body.mode-sound #openBtn,body.mode-sound #fileInfo,body.mo
 .cdot{width:22px;height:22px;border-radius:50%;border:2px solid var(--panel);box-shadow:0 0 0 1px var(--line)}
 .cdot.on{box-shadow:0 0 0 2px var(--text)}
 .lookrow .seg{flex:none}
+#lookFonts button{font-size:14px;font-weight:400;height:28px;padding:0 10px}
+#lookFonts .f-corm{font-family:"Cormorant Garamond",serif;font-weight:300;font-size:17px}
+#lookFonts .f-cormi{font-family:"Cormorant Garamond",serif;font-weight:300;font-style:italic;font-size:17px}
+#lookFonts .f-bodoni{font-family:"Bodoni Moda",serif;font-style:italic;font-size:15px}
+#lookFonts .f-cinzel{font-family:"Cinzel",serif;font-size:13px}
 .lookrow .link{flex:none}
 /* edit mode: fix words and times by hand */
 .le{display:flex;align-items:center;gap:4px;padding:3px 0;border-left:2px solid transparent}

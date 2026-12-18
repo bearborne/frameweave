@@ -1,7 +1,7 @@
 // sw.js: makes Frameweave work offline. It only ever caches the app's own files.
 // Bump VERSION whenever any app file changes, so phones pick up the new version.
 'use strict';
-const VERSION = 'fw-v52';
+const VERSION = 'fw-v53';
 const FILES = [
   './',
   'index.html',
@@ -10,6 +10,15 @@ const FILES = [
   'app.js',
   'sound.js',
   'mp4info.js',
+  'fonts/fonts.css',
+  'fonts/cormorant-garamond-normal-latin.woff2',
+  'fonts/cormorant-garamond-normal-latin-ext.woff2',
+  'fonts/cormorant-garamond-italic-latin.woff2',
+  'fonts/cormorant-garamond-italic-latin-ext.woff2',
+  'fonts/bodoni-moda-italic-latin.woff2',
+  'fonts/bodoni-moda-italic-latin-ext.woff2',
+  'fonts/cinzel-normal-latin.woff2',
+  'fonts/cinzel-normal-latin-ext.woff2',
   'zip.js',
   'keep.js',
   'manifest.webmanifest',

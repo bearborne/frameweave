@@ -44,7 +44,7 @@ Grab still pictures from videos, frame by frame. Works in Chrome on a PC and on 
 | Lyrics | **Add lyrics**: search lrclib.net, paste, load an .lrc file, or **Listen** (the app writes the words down from the song, or from the video's own sound when no song is added) |
 | Fix lyrics | **Edit**: change words, tap a time to set it to now, ‹ › to nudge, × to delete, + Line |
 | Timing | **Tap sync** (tap: line by line; press and hold: word by word), **Too early / Too late** |
-| Looks | Classic, Karaoke, Typewriter, Neon, Box, Pop; colours; S / M / L; drag the lyrics on the video |
+| Looks | Classic, Karaoke, Typewriter, Neon, Box, Pop; colours; S / M / L; font for each look (Default, Cormorant, Cormorant italic, Bodoni, Cinzel; kept in `fonts/`, SIL Open Font License); drag the lyrics on the video (snaps to the middle) |
 | Save | **Save video** plays it once and records the result (MP4 where the browser can) |
 
 **Listen** uses Whisper base (`onnx-community/whisper-base_timestamped`, about 80 MB; small ran out of memory on the iPhone) running in the browser (`asr.worker.js`, library files in `vendor/`). The model is downloaded the first time only and kept in the browser's storage (`transformers-cache`), so later sessions start right away.

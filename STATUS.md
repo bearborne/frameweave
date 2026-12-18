@@ -1,9 +1,9 @@
 # Frameweave status
 
 ## Where I left off
-Box look: no background now; the line keeps its full place and words fade in one by one. Showed thin/formal/poetic font samples (Cormorant, Italiana, Bodoni, Playfair, Marcellus, Cinzel, Pinyon, Great Vibes); waiting for a pick. Pushed. Cache fw-v52.
+Font picker under the lyric looks: Default, Cormorant, Cormorant italic, Bodoni (italic), Cinzel; each look remembers its own font. Fonts kept in fonts/ (OFL), cached for offline, CSP font-src 'self'. Box has no background now. PC tested. Pushed. Cache fw-v53.
 
 ## Next
-- Add the chosen font: bundle it in the app (sound.html CSP has font-src 'none', so change to 'self') so it works offline and in saved videos.
+- On iPhone: pick fonts per look, save a video and check the font is in it. Still to check there: sound plays and matches picture after replay.
 
 ## Notes

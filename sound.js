@@ -1200,6 +1200,23 @@
     box: '800 {s}px system-ui, -apple-system, "Segoe UI", sans-serif',
     pop: '900 {s}px system-ui, -apple-system, "Segoe UI", sans-serif',
   };
+  // The lyric fonts kept in fonts/ (thin, formal). Each look remembers its own pick.
+  // k: size boost, since thin fonts look smaller than the bold default at the same size.
+  const FAMS = {
+    def: null,
+    corm: { name: 'Cormorant', css: 'normal 300 {s}px "Cormorant Garamond", Georgia, serif', k: 1.22 },
+    cormi: { name: 'Cormorant italic', css: 'italic 300 {s}px "Cormorant Garamond", Georgia, serif', k: 1.22 },
+    bodoni: { name: 'Bodoni', css: 'italic 400 {s}px "Bodoni Moda", Didot, Georgia, serif', k: 1.06 },
+    cinzel: { name: 'Cinzel', css: 'normal 400 {s}px "Cinzel", Georgia, serif', k: 0.92 },
+  };
+  const famOf = (st) => FAMS[(look.fonts && look.fonts[st]) || 'def'] || null;
+  // the canvas font for a look at a size; light = the softer weight used for small extra text
+  function fontStr(st, px, light) {
+    const f = famOf(st);
+    if (f) return f.css.replace('{s}', px);
+    const s = FONT[st].replace('{s}', px);
+    return light ? s.replace('800', '600') : s;
+  }
   const SCALE = { classic: 0.064, karaoke: 0.064, type: 0.052, neon: 0.074, box: 0.058, pop: 0.13 };
   const syl = (w) => Math.max(1, (w.toLowerCase().match(/[aeiouyáéíóúüöıâêîôû]+/g) || []).length);
   function nextStart(i) { for (let k = i + 1; k < lyr.times.length; k++) if (lyr.times[k] != null) return lyr.times[k]; return null; }
@@ -1242,12 +1259,12 @@
     const end = lineEnd(i, words), n = nextStart(i);
     if (t > end + 2.5 && (n == null || n - end > 4)) return null; // long gap (solo, outro): clear the screen
     const st = look.style, col = look.color;
-    const fs = Math.max(8, Math.round(Math.min(W, H) * SCALE[st] * SIZES[look.size]));
+    const fs = Math.max(8, Math.round(Math.min(W, H) * SCALE[st] * SIZES[look.size] * ((famOf(st) || {}).k || 1)));
     const lh = fs * (st === 'box' ? 1.42 : 1.22);
     const cx = X + W * look.x, cy = Y + H * look.y;
     const maxW = W * 0.86;
     c.save();
-    c.font = FONT[st].replace('{s}', fs);
+    c.font = fontStr(st, fs);
     c.textBaseline = 'middle';
     c.textAlign = 'left';
     const shadow = (blur, color = 'rgba(0,0,0,.85)') => { c.shadowColor = color; c.shadowBlur = blur; c.shadowOffsetY = color.startsWith('rgba(0') ? Math.max(1, fs * 0.04) : 0; };
@@ -1261,9 +1278,9 @@
       const wd = words[k].toUpperCase(), age = Math.max(0, t - ws[k]);
       const sc = 0.6 + 0.4 * Math.min(1, 1 - Math.pow(1 - Math.min(1, age / 0.14), 3));
       let size = fs * sc;
-      c.font = FONT.pop.replace('{s}', Math.round(size));
+      c.font = fontStr('pop', Math.round(size));
       let ww = c.measureText(wd).width;
-      if (ww > maxW) { size *= maxW / ww; c.font = FONT.pop.replace('{s}', Math.round(size)); ww = maxW; }
+      if (ww > maxW) { size *= maxW / ww; c.font = fontStr('pop', Math.round(size)); ww = maxW; }
       c.textAlign = 'center';
       shadow(fs * 0.25);
       c.fillStyle = col;
@@ -1332,7 +1349,7 @@
       let extra = 0;
       if (st === 'classic' && n != null && lyr.lines[i + 1]) {
         const ns = Math.round(fs * 0.6);
-        c.font = FONT.classic.replace('{s}', ns).replace('800', '600');
+        c.font = fontStr('classic', ns, true);
         c.textAlign = 'center';
         shadow(ns * 0.3);
         c.fillStyle = 'rgba(255,255,255,.62)';
@@ -1416,6 +1433,8 @@
     for (const b of $('lookStyles').children) b.classList.toggle('on', b.dataset.look === look.style);
     for (const b of $('lookColors').children) b.classList.toggle('on', b.dataset.c === look.color);
     for (const b of $('lookSize').children) b.classList.toggle('on', b.dataset.s === look.size);
+    const f = (look.fonts && look.fonts[look.style]) || 'def';
+    for (const b of $('lookFonts').children) b.classList.toggle('on', b.dataset.f === f);
     drawOverlay();
   }
   for (const col of COLORS) {
@@ -1427,6 +1446,18 @@
   $('lookStyles').addEventListener('click', (e) => { const b = e.target.closest('[data-look]'); if (b) { look.style = b.dataset.look; saveLook(); paintLook(); } });
   $('lookColors').addEventListener('click', (e) => { const b = e.target.closest('[data-c]'); if (b) { look.color = b.dataset.c; saveLook(); paintLook(); } });
   $('lookSize').addEventListener('click', (e) => { const b = e.target.closest('[data-s]'); if (b) { look.size = b.dataset.s; saveLook(); paintLook(); } });
+  // font for the look that is chosen now
+  $('lookFonts').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-f]');
+    if (!b) return;
+    look.fonts = Object.assign({}, look.fonts, { [look.style]: b.dataset.f });
+    saveLook(); paintLook();
+  });
+  // the fonts live in fonts/; draw again once they are ready (the canvas can't wait for them)
+  if (document.fonts && document.fonts.load) {
+    Promise.all(Object.values(FAMS).filter(Boolean).map((f) => document.fonts.load(f.css.replace('{s}', 20), 'aÅş').catch(() => {})))
+      .then(() => drawOverlay());
+  }
   $('lookPlace').addEventListener('click', () => { look.x = 0.5; look.y = 0.84; saveLook(); drawOverlay(); });
 
   // ---------- save video: play it once with the effects and lyrics, and record that ----------
