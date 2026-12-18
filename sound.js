@@ -72,6 +72,7 @@
     SND.base = file.name.replace(/\.[^.]+$/, '') || 'video';
     SND.url = URL.createObjectURL(file);
     SND.ready2share = null;
+    vbReset();
     setReady(false);
     $('sEmpty').hidden = true;
     $('sFileName').textContent = file.name;
@@ -89,6 +90,7 @@
     setReady(true);
     paintTime();
     paintWin();
+    vbPrepare();
   });
   sv.addEventListener('durationchange', () => {
     if (isFinite(sv.duration) && sv.duration) { SND.dur = sv.duration; $('sDur').textContent = mm(SND.dur); }
@@ -291,6 +293,8 @@
       const AC = window.AudioContext || window.webkitAudioContext;
       ctx = new AC();
       const vSrc = ctx.createMediaElementSource(sv);
+      const vIn = ctx.createGain(); // the video's sound enters here (from the element, or from memory on iPhone)
+      vSrc.connect(vIn);
       const sSrc = ctx.createMediaElementSource(song);
       const vGain = ctx.createGain();
       const sub = ctx.createBiquadFilter();
@@ -310,7 +314,7 @@
       pre.connect(dry).connect(limiter);
       conv.connect(wet).connect(limiter); // reverb input is plugged in only while reverb > 0
       limiter.connect(ctx.destination);
-      g = { vSrc, sSrc, vGain, sub, shelf, pre, dry, wet, conv, limiter, revOn: false, revOffTimer: null };
+      g = { vSrc, vIn, sSrc, vGain, sub, shelf, pre, dry, wet, conv, limiter, revOn: false, revOffTimer: null };
       ctx.addEventListener('statechange', onAudioState);
       route();
       applyFx();
@@ -323,9 +327,9 @@
   }
   function route() {
     if (!g) return;
-    try { g.vSrc.disconnect(); } catch (e) { /* not connected */ }
+    try { g.vIn.disconnect(); } catch (e) { /* not connected */ }
     try { g.sSrc.disconnect(); } catch (e) { /* not connected */ }
-    if (hasSong()) { g.sSrc.connect(g.sub); g.vSrc.connect(g.vGain); } else g.vSrc.connect(g.sub);
+    if (hasSong()) { g.sSrc.connect(g.sub); g.vIn.connect(g.vGain); } else g.vIn.connect(g.sub);
   }
   // Reverb is the costly part. At 0% unplug it so the browser stops running it.
   function setReverbPlugged(want) {
@@ -356,7 +360,7 @@
     setRate(song, fx.speed);
     $('vidRow').hidden = !hasSong();
     // no sound graph (old browser): at least mute the video while a song plays over it
-    sv.muted = !g && hasSong() && fx.video === 0;
+    sv.muted = vbOn() || (!g && hasSong() && fx.video === 0);
     if (!g) return;
     g.vGain.gain.setTargetAtTime(fx.video / 100, ctx.currentTime, 0.05);
     const bass = fx.bass / 100, rev = fx.reverb / 100, t = ctx.currentTime;
@@ -451,7 +455,71 @@
       sv.currentTime = sv.currentTime;
     }, wait);
   }
+  // ---------- iPhone: the video's sound from memory ----------
+  // iPhone plays a video's own sound through the audio engine out of step with the
+  // picture after the first play. So on iPhone the sound track is read into memory once
+  // (like Listen does) and played by the engine, started at the picture's exact place on
+  // every play and seek. The video element itself is muted while this is on.
+  const VB = { key: '', buf: null, src: null, t0: 0, off: 0, rate: 1, fixedAt: 0, busy: false };
+  const vbWanted = () => isIOS || load('fw.vbuf') === '1'; // fw.vbuf: try it on a PC
+  const vbOn = () => !!(VB.buf && g && VB.key === SND.key);
+  function vbReset() { vbStop(); VB.buf = null; VB.key = ''; sv.muted = false; }
+  async function vbPrepare() {
+    if (!vbWanted() || VB.busy || (VB.buf && VB.key === SND.key) || !SND.file) return;
+    if (SND.dur * 44100 * 2 * 4 > 260e6) return; // very long video: too big to hold, keep the old way
+    const key = SND.key, file = SND.file;
+    VB.busy = true;
+    try {
+      let blob = null;
+      if (isVideoFile(file) && typeof Mp4Info !== 'undefined' && Mp4Info.audioAac) blob = await Mp4Info.audioAac(file);
+      if (!blob && file.size < 150e6) blob = file;
+      if (!blob) return;
+      const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+      const oc = new OAC(2, 1, 44100);
+      const data = await blob.arrayBuffer();
+      const buf = await new Promise((res, rej) => { const p = oc.decodeAudioData(data, res, rej); if (p && p.then) p.then(res, rej); });
+      if (key !== SND.key) return; // another video was opened meanwhile
+      VB.buf = buf; VB.key = key;
+      applyFx(); // mutes the element
+      if (!sv.paused) vbStart();
+    } catch (e) {
+      console.warn('video sound into memory failed, keeping the normal way', e);
+    } finally { VB.busy = false; }
+  }
+  function vbStop() {
+    if (!VB.src) return;
+    try { VB.src.stop(); } catch (e) { /* not started */ }
+    try { VB.src.disconnect(); } catch (e) { /* ignore */ }
+    VB.src = null;
+  }
+  function vbStart() {
+    vbStop();
+    if (!vbOn() || sv.paused || sv.seeking || ctx.state !== 'running') return;
+    const rate = sv.playbackRate || 1, lead = 0.02;
+    const off = (sv.currentTime || 0) + lead * rate;
+    if (off >= VB.buf.duration) return;
+    const s = ctx.createBufferSource();
+    s.buffer = VB.buf; s.playbackRate.value = rate;
+    s.connect(g.vIn);
+    VB.t0 = ctx.currentTime + lead; VB.off = off; VB.rate = rate;
+    s.start(VB.t0, off);
+    VB.src = s;
+  }
+  // called every frame while playing: if sound and picture are apart, start the sound again at the picture
+  function vbCheck() {
+    if (!vbOn() || sv.paused || sv.seeking) return;
+    if (!VB.src) { if (ctx.state === 'running') vbStart(); return; }
+    const at = VB.off + (ctx.currentTime - VB.t0) * VB.rate;
+    const now = performance.now();
+    if (Math.abs(at - sv.currentTime) > 0.15 && now - VB.fixedAt > 1500) { VB.fixedAt = now; vbStart(); }
+  }
+  sv.addEventListener('playing', () => { if (vbOn()) vbStart(); });
+  for (const ev of ['pause', 'seeking', 'waiting', 'ended', 'emptied']) sv.addEventListener(ev, vbStop);
+  sv.addEventListener('seeked', () => { if (!sv.paused) vbStart(); });
+  sv.addEventListener('ratechange', () => { if (VB.src && Math.abs(VB.rate - sv.playbackRate) > 0.001) vbStart(); });
+
   function onAudioState() {
+    if (vbOn()) { if (ctx.state === 'running') vbStart(); else { vbStop(); wakeAudio(); } return; }
     if (sv.paused) return;
     if (ctx.state === 'running') realign(60); // the engine came back: line the sound up again
     else wakeAudio();
@@ -474,7 +542,7 @@
   sv.addEventListener('playing', () => {
     // after every start on iPhone (and after an engine wake-up), line picture and sound up once
     if (performance.now() - realignedAt < 1500) return; // this start came from our own line-up
-    if (isIOS) realign(120);
+    if (isIOS && !vbOn()) realign(120);
   });
   sv.addEventListener('play', () => {
     body.classList.add('playing-s');
@@ -528,6 +596,7 @@
     // keep the song on the video's clock (they drift a little apart over time)
     if (hasSong() && !songOnly && !dragging && !song.seeking && Math.abs(song.currentTime - wantSongT()) > 0.12) syncSong();
     paintTime();
+    vbCheck();
     if (SND.rec) drawRec();
     requestAnimationFrame(loop);
   }
