@@ -1196,7 +1196,7 @@
     classic: '800 {s}px system-ui, -apple-system, "Segoe UI", sans-serif',
     karaoke: '800 {s}px system-ui, -apple-system, "Segoe UI", sans-serif',
     type: '600 {s}px ui-monospace, "SF Mono", Menlo, Consolas, monospace',
-    neon: '400 {s}px "Segoe Script", "Snell Roundhand", "Brush Script MT", cursive',
+    neon: 'italic 300 {s}px "Cormorant Garamond", Georgia, serif', // Quill
     box: '800 {s}px system-ui, -apple-system, "Segoe UI", sans-serif',
     pop: '900 {s}px system-ui, -apple-system, "Segoe UI", sans-serif',
   };
@@ -1259,7 +1259,7 @@
     const end = lineEnd(i, words), n = nextStart(i);
     if (t > end + 2.5 && (n == null || n - end > 4)) return null; // long gap (solo, outro): clear the screen
     const st = look.style, col = look.color;
-    const fs = Math.max(8, Math.round(Math.min(W, H) * SCALE[st] * SIZES[look.size] * ((famOf(st) || {}).k || 1)));
+    const fs = Math.max(8, Math.round(Math.min(W, H) * SCALE[st] * SIZES[look.size] * (look.zoom || 1) * ((famOf(st) || {}).k || 1)));
     const lh = fs * (st === 'box' ? 1.42 : 1.22);
     const cx = X + W * look.x, cy = Y + H * look.y;
     const maxW = W * 0.86;
@@ -1320,12 +1320,26 @@
             shadow(fs * 0.3);
             c.fillStyle = sung ? (lum(col) > 0.9 ? '#f5d76e' : col) : 'rgba(255,255,255,.5)';
           } else if (st === 'neon') {
-            c.shadowColor = col; c.shadowBlur = fs * 0.55; c.shadowOffsetY = 0;
+            // Quill: the line keeps its place; each word is written letter by letter,
+            // spread over the time until the next word (from Tap sync / Listen), like a pen
+            const w0 = ws[k], w1 = k + 1 < ws.length ? ws[k + 1] : end;
+            const dur = Math.max(0.12, Math.min(w1 - w0, wd.length * 0.12));
+            const p = (t - w0) / dur;
+            const ww = c.measureText(wd).width;
+            if (p <= 0) { x += ww + space; continue; }
+            const nl = wd.length * Math.min(1, p), full = Math.floor(nl);
+            const head = wd.slice(0, full);
+            shadow(fs * 0.3);
             c.fillStyle = col;
-            c.fillText(wd, x, y);
-            c.shadowBlur = fs * 0.18;
-            c.fillStyle = 'rgba(255,255,255,.92)';
-          } else if (st === 'box') {
+            if (head) c.fillText(head, x, y);
+            if (full < wd.length) { // the letter being written fades in
+              c.globalAlpha = nl - full;
+              c.fillText(wd[full], x + c.measureText(head).width, y);
+              c.globalAlpha = 1;
+            }
+            x += ww + space;
+            continue;
+          } else if (st === 'box') { // Fade
             // the whole line keeps its place from the start; each word fades in when it is sung
             const a = Math.min(1, Math.max(0, (t - ws[k]) / 0.35));
             if (a <= 0) { x += c.measureText(wd).width + space; continue; }
@@ -1397,9 +1411,43 @@
   }
   window.addEventListener('resize', drawOverlay);
 
+  // Pinch the video with two fingers to make the lyrics bigger or smaller (like a sticker).
+  // On a PC, a trackpad pinch (or Ctrl + mouse wheel) over the video does the same.
+  const ZMIN = 0.4, ZMAX = 3;
+  let pinch = null;
+  const tdist = (ts) => Math.hypot(ts[0].clientX - ts[1].clientX, ts[0].clientY - ts[1].clientY);
+  $('sWrap').addEventListener('touchstart', (e) => {
+    if (e.touches.length !== 2 || !hasTimes() || SND.rec || tap.on) return;
+    e.preventDefault();
+    ldrag = null; // the one-finger move stops; this is a pinch now
+    pinch = { d0: tdist(e.touches) || 1, z0: look.zoom || 1 };
+  }, { passive: false });
+  $('sWrap').addEventListener('touchmove', (e) => {
+    if (!pinch || e.touches.length !== 2) return;
+    e.preventDefault();
+    look.zoom = clamp(pinch.z0 * tdist(e.touches) / pinch.d0, ZMIN, ZMAX);
+    drawOverlay();
+  }, { passive: false });
+  const endPinch = (e) => {
+    if (!pinch || (e.touches && e.touches.length >= 2)) return;
+    pinch = null; movedLyrics = true; // don't let the lift count as a tap on the video (play/pause)
+    saveLook();
+  };
+  $('sWrap').addEventListener('touchend', endPinch);
+  $('sWrap').addEventListener('touchcancel', endPinch);
+  $('sWrap').addEventListener('wheel', (e) => {
+    if (!e.ctrlKey || !hasTimes() || SND.rec) return;
+    e.preventDefault();
+    look.zoom = clamp((look.zoom || 1) * Math.exp(-e.deltaY * 0.01), ZMIN, ZMAX);
+    drawOverlay();
+    saveLookSoon();
+  }, { passive: false });
+  let saveLookTimer = 0;
+  function saveLookSoon() { clearTimeout(saveLookTimer); saveLookTimer = setTimeout(saveLook, 300); }
+
   // Drag the lyrics on the video to move them (like a sticker)
   $('sWrap').addEventListener('pointerdown', (e) => {
-    if (!lyrBox || SND.rec) return;
+    if (!lyrBox || SND.rec || pinch) return;
     const r = $('sWrap').getBoundingClientRect();
     const x = e.clientX - r.left, y = e.clientY - r.top, pad = 14;
     if (x < lyrBox.x - pad || x > lyrBox.x + lyrBox.w + pad || y < lyrBox.y - pad || y > lyrBox.y + lyrBox.h + pad) return;
@@ -1409,7 +1457,7 @@
     ldrag = { v, r, dx: x - (v.x + v.w * look.x), dy: y - (v.y + v.h * look.y), moved: false };
   });
   $('sWrap').addEventListener('pointermove', (e) => {
-    if (!ldrag) return;
+    if (!ldrag || pinch) return;
     const { v, r } = ldrag;
     let x = clamp((e.clientX - r.left - ldrag.dx - v.x) / v.w, 0.08, 0.92);
     let y = clamp((e.clientY - r.top - ldrag.dy - v.y) / v.h, 0.06, 0.94);
@@ -1445,7 +1493,7 @@
   }
   $('lookStyles').addEventListener('click', (e) => { const b = e.target.closest('[data-look]'); if (b) { look.style = b.dataset.look; saveLook(); paintLook(); } });
   $('lookColors').addEventListener('click', (e) => { const b = e.target.closest('[data-c]'); if (b) { look.color = b.dataset.c; saveLook(); paintLook(); } });
-  $('lookSize').addEventListener('click', (e) => { const b = e.target.closest('[data-s]'); if (b) { look.size = b.dataset.s; saveLook(); paintLook(); } });
+  $('lookSize').addEventListener('click', (e) => { const b = e.target.closest('[data-s]'); if (b) { look.size = b.dataset.s; look.zoom = 1; saveLook(); paintLook(); } });
   // font for the look that is chosen now
   $('lookFonts').addEventListener('click', (e) => {
     const b = e.target.closest('[data-f]');

@@ -1,9 +1,9 @@
 # Frameweave status
 
 ## Where I left off
-Font picker under the lyric looks: Default, Cormorant, Cormorant italic, Bodoni (italic), Cinzel; each look remembers its own font. Fonts kept in fonts/ (OFL), cached for offline, CSP font-src 'self'. Box has no background now. PC tested. Pushed. Cache fw-v53.
+Looks renamed: Box -> Fade (word by word), Neon -> Quill (letter by letter, spread over each word's time; thin italic, no glow). Pinch the video to resize lyrics (PC: Ctrl+wheel / trackpad pinch); S/M/L resets it. Internal ids still 'box'/'neon'. PC tested. Pushed. Cache fw-v54.
 
 ## Next
-- On iPhone: pick fonts per look, save a video and check the font is in it. Still to check there: sound plays and matches picture after replay.
+- On iPhone: try pinch on the video, Quill and Fade with word-tapped lyrics, fonts in a saved video.
 
 ## Notes

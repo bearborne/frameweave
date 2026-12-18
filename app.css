@@ -330,8 +330,8 @@ body.mode-sound #main,body.mode-sound #openBtn,body.mode-sound #fileInfo,body.mo
 .lk.on{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold)}
 .lk-karaoke b{color:var(--gold)}
 .lk-type{font-family:var(--mono);font-weight:500}
-.lk-neon{font-family:"Segoe Script","Snell Roundhand","Brush Script MT",cursive;color:#ffe3f0;text-shadow:0 0 6px #ff6fae,0 0 12px #ff6fae;font-weight:400}
-.lk-box{background:#fff;color:#15111c;border-color:#fff;border-radius:6px}
+.lk-neon{font-family:"Cormorant Garamond",Georgia,serif;font-style:italic;font-weight:300;font-size:16px}
+.lk-box{font-weight:400;letter-spacing:.06em;color:var(--muted)}
 .lk-pop{font-weight:900;text-transform:uppercase;letter-spacing:.03em}
 .cdots{display:flex;gap:6px;flex:none}
 .cdot{width:22px;height:22px;border-radius:50%;border:2px solid var(--panel);box-shadow:0 0 0 1px var(--line)}
