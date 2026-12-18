@@ -1,7 +1,7 @@
 # Frameweave status
 
 ## Where I left off
-Sound page: song picker, lyric looks, Edit mode, and now Listen (automatic lyrics with Whisper small on the device; model downloaded into memory each session, never stored). Tested on PC: a spoken test clip came back word-perfect with word times. The Frames | Sound switch is now one Weaver button right of Rotate (gold while in Sound). Not tested on iPhone. Pushed to GitHub (needed a false-positive unblock: GitHub mistook model names in vendor/transformers.min.js for a Mistral key). Cache fw-v40.
+Listen now works from the video's own sound when no song is added: mp4info.js pulls just the AAC sound track out of MP4/MOV (iPhone Safari can't decode whole videos). Tested on PC with a MOV and an MP4, with full-video decoding blocked. Pushed. Cache fw-v42.
 
 ## Next
 - Try Listen on the iPhone with a real song (it may run out of memory there; if so, try the base model).

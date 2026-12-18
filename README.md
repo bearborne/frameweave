@@ -41,7 +41,7 @@ Grab still pictures from videos, frame by frame. Works in Chrome on a PC and on 
 |---|---|
 | Song over the video | **♪ Add a song**, then drag the gold box on the waveform to pick the part (or tap a lyric line) |
 | Effects | Speed (pitch follows), Reverb, Bass, presets; **Video** = the video's own sound |
-| Lyrics | **Add lyrics**: search lrclib.net, paste, load an .lrc file, or **Listen** (the app writes the words down) |
+| Lyrics | **Add lyrics**: search lrclib.net, paste, load an .lrc file, or **Listen** (the app writes the words down from the song, or from the video's own sound when no song is added) |
 | Fix lyrics | **Edit**: change words, tap a time to set it to now, ‹ › to nudge, × to delete, + Line |
 | Timing | **Tap sync**, **Too early / Too late** |
 | Looks | Classic, Karaoke, Typewriter, Neon, Box, Pop; colours; S / M / L; drag the lyrics on the video |

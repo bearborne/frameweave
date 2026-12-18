@@ -710,11 +710,24 @@
     return { mjs: u(name + '.mjs'), wasm: u(name + '.wasm') };
   }
   // the song (or the video's own sound) as 16 kHz mono, what the model listens to
-  async function audio16k(file) {
-    const buf = await file.arrayBuffer();
+  // A video: take just its sound track out first (small, and iPhone can decode it even when
+  // it can't decode the video file). Only if that fails, try the whole file (if it isn't huge).
+  async function decode16k(buf) {
     const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
     const oc = new OAC(1, 1, 16000);
-    const ab = await new Promise((res, rej) => { const p = oc.decodeAudioData(buf, res, rej); if (p && p.then) p.then(res, rej); });
+    return new Promise((res, rej) => { const p = oc.decodeAudioData(buf, res, rej); if (p && p.then) p.then(res, rej); });
+  }
+  const isVideoFile = (f) => /^video\//.test(f.type) || /\.(mp4|m4v|mov|3gp)$/i.test(f.name);
+  async function audio16k(file) {
+    let ab = null;
+    if (isVideoFile(file) && typeof Mp4Info !== 'undefined' && Mp4Info.audioAac) {
+      const aac = await Mp4Info.audioAac(file);
+      if (aac) { try { ab = await decode16k(await aac.arrayBuffer()); } catch (e) { ab = null; } }
+    }
+    if (!ab) {
+      if (file.size > 400e6) throw new Error('too big');
+      ab = await decode16k(await file.arrayBuffer());
+    }
     if (ab.numberOfChannels === 1) return ab.getChannelData(0).slice();
     const out = new Float32Array(ab.length);
     for (let ch = 0; ch < ab.numberOfChannels; ch++) { const d = ab.getChannelData(ch); for (let i = 0; i < d.length; i++) out[i] += d[i] / ab.numberOfChannels; }
@@ -749,11 +762,12 @@
     stopTap(false);
     if (editing) { editing = false; }
     asrBusy = true;
-    asrUI('Reading the song…', 0);
+    asrUI(hasSong() ? 'Reading the song…' : 'Reading the video’s sound…', 0);
     let audio;
     try { audio = await audio16k(file); } catch (e) {
       asrBusy = false; asrUI(null);
-      stoast('Couldn’t read the sound of this file. Try an MP3 or M4A song.', 4500);
+      stoast(hasSong() ? 'Couldn’t read the sound of this song. Try an MP3 or M4A.'
+        : 'Couldn’t read the sound of this video. It may have no sound, or add the song with ♪ Add a song.', 5000);
       return;
     }
     const secs = audio.length / 16000;
