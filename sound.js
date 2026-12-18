@@ -430,10 +430,15 @@
   });
 
   // ---------- playing and the position bar ----------
+  // iPhone can stop the audio engine ("interrupted"), e.g. when the keyboard comes up
+  // while typing in Edit. Wake it from any stopped state, not just "suspended".
+  function wakeAudio() {
+    if (ctx && ctx.state !== 'running' && ctx.state !== 'closed') ctx.resume().catch(() => {});
+  }
   function togglePlaySound() {
     if (!SND.ready) return;
     ensureGraph();
-    if (ctx && ctx.state === 'suspended') ctx.resume();
+    wakeAudio();
     if (SND.rec) { stoast('Recording. Press Stop to end it.'); return; }
     if (tap.on) return;
     if (!sv.paused) { sv.pause(); return; }
@@ -447,25 +452,41 @@
   sv.addEventListener('click', () => { if (movedLyrics) { movedLyrics = false; return; } togglePlaySound(); });
   sv.addEventListener('play', () => {
     body.classList.add('playing-s');
+    wakeAudio();
     if (hasSong() && song.paused) { syncSong(); song.play().catch(() => {}); }
     requestAnimationFrame(loop);
   });
   sv.addEventListener('pause', () => { body.classList.remove('playing-s'); if (!tap.on) song.pause(); paintTime(); });
-  sv.addEventListener('seeked', () => { if (hasSong() && !tap.on) syncSong(); paintTime(); });
+  sv.addEventListener('seeked', () => { if (hasSong() && !tap.on && !dragging) syncSong(); paintTime(); });
   sv.addEventListener('ended', () => { if (!tap.on) song.pause(); });
   song.addEventListener('play', () => requestAnimationFrame(loop));
   song.addEventListener('pause', paintTime);
 
   let dragging = false;
   const seek = $('sSeek');
-  seek.addEventListener('pointerdown', () => { dragging = true; });
+  seek.addEventListener('pointerdown', () => {
+    // typing in Edit: close the keyboard first (on iPhone it fights the sound)
+    const a = document.activeElement;
+    if (a && a !== seek && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA')) a.blur();
+    wakeAudio();
+    dragging = true;
+    if (hasSong() && !tap.on) song.pause(); // the song waits; it is lined up once when you let go
+  });
+  function endSeekDrag() {
+    if (!dragging) return;
+    dragging = false;
+    wakeAudio();
+    if (hasSong() && !tap.on) syncSong(); // also restarts the song if the video is playing
+    nowIdx = -2; paintTime();
+  }
   seek.addEventListener('input', () => {
     if (!SND.ready || SND.rec) return;
     sv.currentTime = (seek.value / 1000) * SND.dur;
     $('sCur').textContent = mm(sv.currentTime);
   });
-  seek.addEventListener('change', () => { dragging = false; });
-  window.addEventListener('pointerup', () => { dragging = false; });
+  seek.addEventListener('change', endSeekDrag);
+  window.addEventListener('pointerup', endSeekDrag);
+  window.addEventListener('pointercancel', endSeekDrag);
 
   function paintTime() {
     const t = sv.currentTime || 0;
@@ -479,7 +500,7 @@
     const songOnly = tap.on && hasSong();
     if (songOnly ? song.paused : sv.paused) return;
     // keep the song on the video's clock (they drift a little apart over time)
-    if (hasSong() && !songOnly && !song.seeking && Math.abs(song.currentTime - wantSongT()) > 0.12) syncSong();
+    if (hasSong() && !songOnly && !dragging && !song.seeking && Math.abs(song.currentTime - wantSongT()) > 0.12) syncSong();
     paintTime();
     if (SND.rec) drawRec();
     requestAnimationFrame(loop);
@@ -830,7 +851,7 @@
   function startTap() {
     if (!SND.ready || !lyr.lines.length || SND.rec) return;
     ensureGraph();
-    if (ctx && ctx.state === 'suspended') ctx.resume();
+    wakeAudio();
     Object.assign(tap, { on: true, idx: 0, times: lyr.lines.map(() => null), hist: [] });
     $('tapBar').hidden = false;
     showTapLine();

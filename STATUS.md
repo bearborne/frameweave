@@ -1,9 +1,9 @@
 # Frameweave status
 
 ## Where I left off
-Add lyrics no longer pops the keyboard on phones (search box only focused on PC). Listen uses Whisper base (80 MB), kept after the first download. Pushed. Cache fw-v45.
+Fixed sound/lyrics falling out of step after typing in Edit then moving the bar (iPhone): audio wakes from "interrupted", keyboard closes on drag, song lines up once when you let go. PC checked; iPhone not yet. Pushed. Cache fw-v46.
 
 ## Next
-- Try Listen on the iPhone with a real song.
+- On iPhone: type in Edit, move the bar, check sound and lyrics stay together. Then try Listen with a real song.
 
 ## Notes
