@@ -374,7 +374,11 @@ dialog select{height:38px;border-radius:6px;border:1px solid var(--line);backgro
 .ll.tapnext{border-left-color:var(--accent);color:var(--text)}
 .tapbar{margin:0 12px 6px;padding:8px 10px;border:1px solid var(--accent);border-radius:6px;background:#c2362b1a;display:flex;flex-direction:column;gap:8px}
 .tapbar p{font-size:14px;font-weight:600;min-height:1.3em}
-.tapbar .drow #tapBtn{flex:1;height:40px}
+.tapbar .drow #tapBtn{flex:1;height:40px;touch-action:manipulation}
+.tapbar.words #tapBtn{height:56px}
+.tapbar p .tw{opacity:.4}
+.tapbar p .twn{color:var(--accent);text-decoration:underline;text-underline-offset:3px}
+#lyrTap,#tapBtn{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 dialog#lyrDialog{width:min(520px,92vw)}
 dialog textarea{width:100%;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--text);padding:8px 10px;font-size:14px;
   font-family:var(--ui);resize:vertical;-webkit-user-select:text;user-select:text}

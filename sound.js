@@ -942,13 +942,24 @@
   $('asrLang').addEventListener('change', () => store('fw.asrLang', $('asrLang').value));
 
   // ---------- tap to sync (from Letroso) ----------
-  const tap = { on: false, idx: -1, times: [], hist: [] };
-  function startTap() {
+  // Tap: line by line. Hold Tap sync: word by word (each tap = the next word starts now).
+  const tap = { on: false, idx: -1, times: [], hist: [], word: false, seq: [], pos: 0, wt: [] };
+  const wordsOf = (i) => lyr.lines[i].split(' ').filter(Boolean);
+  function startTap(word = false) {
     if (!SND.ready || !lyr.lines.length || SND.rec) return;
     ensureGraph();
     wakeAudio();
-    Object.assign(tap, { on: true, idx: 0, times: lyr.lines.map(() => null), hist: [] });
+    Object.assign(tap, { on: true, idx: 0, times: lyr.lines.map(() => null), hist: [], word, pos: 0 });
+    if (word) {
+      // every word of every line, in order
+      tap.seq = [];
+      lyr.lines.forEach((_, i) => wordsOf(i).forEach((_, j) => tap.seq.push([i, j])));
+      tap.wt = lyr.lines.map((_, i) => wordsOf(i).map(() => null));
+      tap.idx = tap.seq.length ? tap.seq[0][0] : lyr.lines.length;
+      stoast('Word by word: tap as each word starts', 2500);
+    }
     $('tapBar').hidden = false;
+    $('tapBar').classList.toggle('words', word);
     showTapLine();
     nowIdx = -2;
     applyFx();
@@ -957,41 +968,98 @@
   }
   const tapEl = () => (hasSong() ? song : sv);
   function showTapLine() {
-    $('tapLine').textContent = tap.idx >= 0 && tap.idx < lyr.lines.length ? lyr.lines[tap.idx] : 'All lines done. Press Done.';
-    $('tapBtn').disabled = !(tap.idx >= 0 && tap.idx < lyr.lines.length);
+    const has = tap.idx >= 0 && tap.idx < lyr.lines.length;
+    const p = $('tapLine');
+    if (!has) p.textContent = tap.word ? 'All words done. Press Done.' : 'All lines done. Press Done.';
+    else if (!tap.word) p.textContent = lyr.lines[tap.idx];
+    else {
+      // the line with the words already tapped faded and the next word marked
+      const j = tap.seq[tap.pos][1];
+      p.textContent = '';
+      wordsOf(tap.idx).forEach((w, k) => {
+        const s = document.createElement('span');
+        s.textContent = w;
+        if (k < j) s.className = 'tw';
+        else if (k === j) s.className = 'twn';
+        p.append(s, ' ');
+      });
+    }
+    $('tapBtn').disabled = !has;
     nowIdx = -2; follow();
   }
   function tapNow() {
     if (!tap.on || tap.idx < 0 || tap.idx >= lyr.lines.length) return;
-    tap.times[tap.idx] = tapEl().currentTime;
-    tap.hist.push(tap.idx);
-    tap.idx++;
+    const t = tapEl().currentTime;
+    if (tap.word) {
+      const [i, j] = tap.seq[tap.pos];
+      tap.wt[i][j] = t;
+      if (j === 0) tap.times[i] = t; // a line starts with its first word
+      tap.hist.push(tap.pos);
+      tap.pos++;
+      tap.idx = tap.pos < tap.seq.length ? tap.seq[tap.pos][0] : lyr.lines.length;
+    } else {
+      tap.times[tap.idx] = t;
+      tap.hist.push(tap.idx);
+      tap.idx++;
+    }
     showTapLine();
   }
   function tapUndo() {
     if (!tap.hist.length) return;
-    tap.idx = tap.hist.pop();
-    tap.times[tap.idx] = null;
-    const prev = tap.hist.length ? tap.times[tap.hist[tap.hist.length - 1]] : 0;
-    tapEl().currentTime = Math.max(0, prev);
+    let prev;
+    if (tap.word) {
+      tap.pos = tap.hist.pop();
+      const [i, j] = tap.seq[tap.pos];
+      tap.wt[i][j] = null;
+      if (j === 0) tap.times[i] = null;
+      tap.idx = i;
+      if (tap.hist.length) { const [pi, pj] = tap.seq[tap.hist[tap.hist.length - 1]]; prev = tap.wt[pi][pj]; } else prev = 0;
+    } else {
+      tap.idx = tap.hist.pop();
+      tap.times[tap.idx] = null;
+      prev = tap.hist.length ? tap.times[tap.hist[tap.hist.length - 1]] : 0;
+    }
+    tapEl().currentTime = Math.max(0, prev - (tap.word ? 0.5 : 0)); // a little before, to catch the word again
     showTapLine();
   }
   function stopTap(keep) {
     if (!tap.on) return;
     tap.on = false;
     $('tapBar').hidden = true;
+    $('tapBar').classList.remove('words');
     if (keep && tap.hist.length) {
       const all = tap.idx >= lyr.lines.length;
-      if (all || !hasTimes() || confirm(`You tapped ${tap.hist.length} of ${lyr.lines.length} lines. Replace the saved times with your taps?`)) {
-        lyr.times = tap.times; lyr.delay = 0; lyr.wt = null; lyr.ends = null;
+      const what = tap.word ? `${tap.hist.length} of ${tap.seq.length} words` : `${tap.hist.length} of ${lyr.lines.length} lines`;
+      if (all || !hasTimes() || confirm(`You tapped ${what}. Replace the saved times with your taps?`)) {
+        lyr.times = tap.times; lyr.delay = 0; lyr.ends = null;
+        // word by word: keep a line's word times only when every word in it was tapped
+        lyr.wt = tap.word ? tap.wt.map((w) => (w.length && w.every((x) => x != null) ? w : null)) : null;
         saveLyrics();
       }
     }
     sv.pause(); song.pause();
     renderLyrics();
   }
-  $('lyrTap').addEventListener('click', () => (tap.on ? stopTap(true) : startTap()));
-  $('tapBtn').addEventListener('click', tapNow);
+  // Tap sync: a click = line by line; press and hold = word by word
+  let holdTimer = 0, held = false;
+  const lyrTapBtn = $('lyrTap');
+  lyrTapBtn.addEventListener('pointerdown', () => {
+    held = false;
+    if (tap.on || lyrTapBtn.disabled) return;
+    clearTimeout(holdTimer);
+    holdTimer = setTimeout(() => { held = true; if (navigator.vibrate) navigator.vibrate(15); startTap(true); }, 450);
+  });
+  for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) lyrTapBtn.addEventListener(ev, () => clearTimeout(holdTimer));
+  lyrTapBtn.addEventListener('contextmenu', (e) => e.preventDefault());
+  lyrTapBtn.addEventListener('click', () => {
+    if (held) { held = false; return; } // the hold already started word by word
+    if (tap.on) stopTap(true); else startTap(false);
+  });
+  // Tap on finger-down, not on lift: a click only fires when the finger comes up,
+  // which is late and uneven. Keyboard Enter still works through click.
+  let tapDownAt = 0;
+  $('tapBtn').addEventListener('pointerdown', (e) => { if (e.button > 0) return; e.preventDefault(); tapDownAt = performance.now(); tapNow(); });
+  $('tapBtn').addEventListener('click', () => { if (performance.now() - tapDownAt < 1000) return; tapNow(); });
   $('tapUndo').addEventListener('click', tapUndo);
   $('tapDone').addEventListener('click', () => stopTap(true));
 
