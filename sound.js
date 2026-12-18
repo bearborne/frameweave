@@ -291,6 +291,8 @@
     if (g || graphFailed) return g;
     try {
       const AC = window.AudioContext || window.webkitAudioContext;
+      // play as media, so the iPhone's silent switch doesn't mute it (Safari 16.4+)
+      try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { /* older Safari */ }
       ctx = new AC();
       const vSrc = ctx.createMediaElementSource(sv);
       const vIn = ctx.createGain(); // the video's sound enters here (from the element, or from memory on iPhone)
@@ -314,7 +316,7 @@
       pre.connect(dry).connect(limiter);
       conv.connect(wet).connect(limiter); // reverb input is plugged in only while reverb > 0
       limiter.connect(ctx.destination);
-      g = { vSrc, vIn, sSrc, vGain, sub, shelf, pre, dry, wet, conv, limiter, revOn: false, revOffTimer: null };
+      g = { vSrc, vIn, vSrcOn: true, sSrc, vGain, sub, shelf, pre, dry, wet, conv, limiter, revOn: false, revOffTimer: null };
       ctx.addEventListener('statechange', onAudioState);
       route();
       applyFx();
@@ -360,7 +362,13 @@
     setRate(song, fx.speed);
     $('vidRow').hidden = !hasSong();
     // no sound graph (old browser): at least mute the video while a song plays over it
-    sv.muted = vbOn() || (!g && hasSong() && fx.video === 0);
+    sv.muted = !g && hasSong() && fx.video === 0;
+    // Sound from memory (iPhone): unplug the element's own sound instead of muting it.
+    // A muted video lets the iPhone's silent switch silence the whole page.
+    if (g && g.vSrcOn === vbOn()) {
+      if (g.vSrcOn) { try { g.vSrc.disconnect(g.vIn); } catch (e) { /* ignore */ } g.vSrcOn = false; }
+      else { g.vSrc.connect(g.vIn); g.vSrcOn = true; }
+    }
     if (!g) return;
     g.vGain.gain.setTargetAtTime(fx.video / 100, ctx.currentTime, 0.05);
     const bass = fx.bass / 100, rev = fx.reverb / 100, t = ctx.currentTime;
@@ -459,11 +467,11 @@
   // iPhone plays a video's own sound through the audio engine out of step with the
   // picture after the first play. So on iPhone the sound track is read into memory once
   // (like Listen does) and played by the engine, started at the picture's exact place on
-  // every play and seek. The video element itself is muted while this is on.
+  // every play and seek. The video element's own sound is unplugged (not muted) while this is on.
   const VB = { key: '', buf: null, src: null, t0: 0, off: 0, rate: 1, fixedAt: 0, busy: false };
   const vbWanted = () => isIOS || load('fw.vbuf') === '1'; // fw.vbuf: try it on a PC
   const vbOn = () => !!(VB.buf && g && VB.key === SND.key);
-  function vbReset() { vbStop(); VB.buf = null; VB.key = ''; sv.muted = false; }
+  function vbReset() { vbStop(); VB.buf = null; VB.key = ''; if (g && !g.vSrcOn) { g.vSrc.connect(g.vIn); g.vSrcOn = true; } }
   async function vbPrepare() {
     if (!vbWanted() || VB.busy || (VB.buf && VB.key === SND.key) || !SND.file) return;
     if (SND.dur * 44100 * 2 * 4 > 260e6) return; // very long video: too big to hold, keep the old way
@@ -480,7 +488,7 @@
       const buf = await new Promise((res, rej) => { const p = oc.decodeAudioData(data, res, rej); if (p && p.then) p.then(res, rej); });
       if (key !== SND.key) return; // another video was opened meanwhile
       VB.buf = buf; VB.key = key;
-      applyFx(); // mutes the element
+      applyFx(); // unplugs the element's own sound
       if (!sv.paused) vbStart();
     } catch (e) {
       console.warn('video sound into memory failed, keeping the normal way', e);
