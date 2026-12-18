@@ -1,7 +1,7 @@
 // sw.js: makes Frameweave work offline. It only ever caches the app's own files.
 // Bump VERSION whenever any app file changes, so phones pick up the new version.
 'use strict';
-const VERSION = 'fw-v42';
+const VERSION = 'fw-v44';
 const FILES = [
   './',
   'index.html',
@@ -27,7 +27,7 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== VERSION && k !== 'transformers-cache').map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -38,7 +38,7 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return; // never touch anything else
-  // The listening model's files are never cached: fresh each session
+  // The listening library files are never cached here: fresh each session
   if (url.pathname.includes('/vendor/') || url.pathname.endsWith('asr.worker.js')) return;
   e.respondWith(
     caches.match(req, { ignoreSearch: true }).then((hit) => {

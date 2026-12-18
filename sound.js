@@ -695,13 +695,18 @@
     if (lyr.lines.length) stoast(hasTimes() ? `${lyr.lines.length} lines, timed` : `${lyr.lines.length} lines. Press Tap sync to time them.`, 3000);
   });
 
-  // ---------- listening: automatic lyrics (Whisper small, on this device) ----------
-  // The model runs in asr.worker.js. It lives only in memory: nothing is stored,
-  // so every new session downloads it again (the user asked for that).
+  // ---------- listening: automatic lyrics (Whisper base, on this device) ----------
+  // The model runs in asr.worker.js. It is downloaded once and kept in the
+  // browser's storage, so later sessions don't download it again (the user asked for that).
   let asrW = null, asrWords = [], asrBusy = false;
   const BUST = Date.now().toString(36);
-  // old copies from any earlier version: remove them
-  try { if (window.caches) caches.delete('transformers-cache'); } catch (e) { /* ignore */ }
+  // ask the browser not to clear the kept model when space runs low
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { /* ignore */ }
+  // the bigger model from an earlier version (too much for iPhone memory): free its space
+  try {
+    if (window.caches) caches.open('transformers-cache').then((c) => c.keys().then((ks) =>
+      ks.forEach((r) => { if (r.url.includes('whisper-small')) c.delete(r); })));
+  } catch (e) { /* ignore */ }
   function wasmPaths() {
     const ua = navigator.userAgent;
     const oldSafari = !navigator.gpu && /Safari/.test(ua) && !/Chrome|CriOS|FxiOS|Android/.test(ua);
@@ -808,7 +813,7 @@
     asrW.postMessage({ type: 'run', audio, lang: $('asrLang').value || null, paths: wasmPaths(), bust: BUST }, [audio.buffer]);
   }
   $('asrGo').addEventListener('click', listen);
-  // Stop throws the model away too (it is downloaded again next time)
+  // Stop ends the listening; a fully downloaded model stays kept
   $('asrStop').addEventListener('click', () => {
     if (asrW) { asrW.terminate(); asrW = null; }
     asrBusy = false; asrUI(null);

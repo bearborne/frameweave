@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<!-- Privacy: Sound mode may talk to lrclib.net (lyrics search) and huggingface.co (the listening model, downloaded into memory, never stored). Your videos and songs never leave the device. The Frames page (index.html) stays fully offline. -->
+<!-- Privacy: Sound mode may talk to lrclib.net (lyrics search) and huggingface.co (the listening model, downloaded once and kept on this device). Your videos and songs never leave the device. The Frames page (index.html) stays fully offline. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://lrclib.net https://huggingface.co https://*.huggingface.co https://*.hf.co; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; worker-src 'self'; manifest-src 'self'; font-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#15111c">
@@ -127,7 +127,7 @@
       <div class="qrow"><select id="asrLang" aria-label="Song language">
         <option value="">Any language</option><option value="english">English</option><option value="turkish">Türkçe</option><option value="spanish">Español</option><option value="german">Deutsch</option><option value="french">Français</option><option value="italian">Italiano</option><option value="portuguese">Português</option>
       </select><button type="button" class="btn save" id="asrGo">Listen</button></div>
-      <small class="dhint">Writes the words down on this device; the song is never sent anywhere. The 250 MB listening model is downloaded each time the app is opened and nothing is kept after you close it. Fix any word with Edit afterwards.</small>
+      <small class="dhint">Writes the words down on this device; the song is never sent anywhere. The 80 MB listening model is downloaded the first time only and kept on this device. Fix any word with Edit afterwards.</small>
     </div>
     <label for="lyrText" class="tag">Or paste lyrics</label>
     <small class="dhint">One line per row. Lines with times like <span class="mono">[01:23.45]</span> (LRC) follow the song right away. Plain lines: use Tap sync after.</small>

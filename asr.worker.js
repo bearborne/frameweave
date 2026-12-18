@@ -1,11 +1,12 @@
 // Frameweave Sound: listens to a song and writes down the words with their times.
 // Runs in the background so the page stays smooth.
-// Nothing is kept: the model is downloaded into memory only (no cache, no disk),
-// so when the app closes it is gone and the next session downloads it again.
+// The model is downloaded once and kept in the browser's storage
+// ('transformers-cache'), so later sessions start without downloading it again.
 // The song itself never leaves this device: only the model files are downloaded.
 'use strict';
 
-const MODEL = 'onnx-community/whisper-small_timestamped';
+// base (about 80 MB): small (250 MB) ran out of memory on the iPhone
+const MODEL = 'onnx-community/whisper-base_timestamped';
 let asr = null, loading = null;
 
 async function getAsr(m) {
@@ -14,7 +15,7 @@ async function getAsr(m) {
     // a fresh copy of the library each session, never a stored one
     const { pipeline, env } = await import('./vendor/transformers.min.js?s=' + m.bust);
     env.allowLocalModels = false;
-    env.useBrowserCache = false;   // don't keep the model in the browser's storage
+    env.useBrowserCache = true;    // keep the model after the first download
     env.useWasmCache = false;
     env.fetch = (url, opts = {}) => fetch(url, { ...opts, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' });
     env.backends.onnx.wasm.wasmPaths = m.paths;

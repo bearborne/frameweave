@@ -47,7 +47,7 @@ Grab still pictures from videos, frame by frame. Works in Chrome on a PC and on 
 | Looks | Classic, Karaoke, Typewriter, Neon, Box, Pop; colours; S / M / L; drag the lyrics on the video |
 | Save | **Save video** plays it once and records the result (MP4 where the browser can) |
 
-**Listen** uses Whisper small (`onnx-community/whisper-small_timestamped`, about 250 MB) running in the browser (`asr.worker.js`, library files in `vendor/`). The model is kept in memory only: nothing is stored, so it is downloaded again each time the app is opened.
+**Listen** uses Whisper base (`onnx-community/whisper-base_timestamped`, about 80 MB; small ran out of memory on the iPhone) running in the browser (`asr.worker.js`, library files in `vendor/`). The model is downloaded the first time only and kept in the browser's storage (`transformers-cache`), so later sessions start right away.
 
 ## Files
 
