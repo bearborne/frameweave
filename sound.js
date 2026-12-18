@@ -1220,11 +1220,6 @@
     return ws[ws.length - 1] + 0.5;
   }
   const lum = (hex) => { const n = parseInt(hex.slice(1), 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255; };
-  function rrect(c, x, y, w, h, r) {
-    c.beginPath();
-    if (c.roundRect) c.roundRect(x, y, w, h, r);
-    else { c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
-  }
   // Split words into lines that fit maxW. Returns [[word indexes], ...]
   function wrapWords(c, words, maxW) {
     const out = []; let cur = [], w = 0;
@@ -1290,11 +1285,6 @@
         const rw = c.measureText(rowText).width;
         maxRow = Math.max(maxRow, rw);
         let x = cx - rw / 2;
-        if (st === 'box') {
-          c.fillStyle = col;
-          rrect(c, x - fs * 0.32, y - lh / 2 + fs * 0.06, rw + fs * 0.64, lh - fs * 0.12, fs * 0.22);
-          c.fill();
-        }
         for (const k of row) {
           const wd = words[k];
           if (st === 'type') {
@@ -1319,12 +1309,12 @@
             c.shadowBlur = fs * 0.18;
             c.fillStyle = 'rgba(255,255,255,.92)';
           } else if (st === 'box') {
-            // the whole line's box is there from the start; each word fades in when it is sung
+            // the whole line keeps its place from the start; each word fades in when it is sung
             const a = Math.min(1, Math.max(0, (t - ws[k]) / 0.35));
             if (a <= 0) { x += c.measureText(wd).width + space; continue; }
-            c.shadowColor = 'transparent'; c.shadowBlur = 0;
+            shadow(fs * 0.3);
             c.globalAlpha = a;
-            c.fillStyle = lum(col) > 0.6 ? '#15111c' : '#ffffff';
+            c.fillStyle = col;
             c.fillText(wd, x, y);
             c.globalAlpha = 1;
             x += c.measureText(wd).width + space;
