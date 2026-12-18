@@ -1319,8 +1319,16 @@
             c.shadowBlur = fs * 0.18;
             c.fillStyle = 'rgba(255,255,255,.92)';
           } else if (st === 'box') {
+            // the whole line's box is there from the start; each word fades in when it is sung
+            const a = Math.min(1, Math.max(0, (t - ws[k]) / 0.35));
+            if (a <= 0) { x += c.measureText(wd).width + space; continue; }
             c.shadowColor = 'transparent'; c.shadowBlur = 0;
+            c.globalAlpha = a;
             c.fillStyle = lum(col) > 0.6 ? '#15111c' : '#ffffff';
+            c.fillText(wd, x, y);
+            c.globalAlpha = 1;
+            x += c.measureText(wd).width + space;
+            continue;
           } else {
             shadow(fs * 0.32);
             c.fillStyle = col;
@@ -1351,6 +1359,7 @@
   // the preview: a canvas over the video, the size of the picture (not the black bars)
   const ov = $('sLyrCv');
   let lyrBox = null, movedLyrics = false;
+  let ldrag = null; // dragging the lyrics on the video
   function videoRect() {
     const r = $('sWrap').getBoundingClientRect();
     const vw = sv.videoWidth || 16, vh = sv.videoHeight || 9;
@@ -1368,11 +1377,20 @@
     if (!SND.ready) return;
     const b = drawLyrics(c, v.x * dpr, v.y * dpr, v.w * dpr, v.h * dpr, songT() - (lyr.delay || 0));
     if (b) lyrBox = { x: b.x / dpr, y: b.y / dpr, w: b.w / dpr, h: b.h / dpr };
+    // while dragging: a thin line shows the lyrics sit in the middle
+    if (ldrag && (ldrag.sx || ldrag.sy)) {
+      c.save();
+      c.strokeStyle = 'rgba(255,255,255,.7)'; c.lineWidth = dpr; c.setLineDash([5 * dpr, 4 * dpr]);
+      c.beginPath();
+      if (ldrag.sx) { const x = (v.x + v.w / 2) * dpr; c.moveTo(x, v.y * dpr); c.lineTo(x, (v.y + v.h) * dpr); }
+      if (ldrag.sy) { const y = (v.y + v.h / 2) * dpr; c.moveTo(v.x * dpr, y); c.lineTo((v.x + v.w) * dpr, y); }
+      c.stroke();
+      c.restore();
+    }
   }
   window.addEventListener('resize', drawOverlay);
 
   // Drag the lyrics on the video to move them (like a sticker)
-  let ldrag = null;
   $('sWrap').addEventListener('pointerdown', (e) => {
     if (!lyrBox || SND.rec) return;
     const r = $('sWrap').getBoundingClientRect();
@@ -1386,12 +1404,20 @@
   $('sWrap').addEventListener('pointermove', (e) => {
     if (!ldrag) return;
     const { v, r } = ldrag;
-    look.x = clamp((e.clientX - r.left - ldrag.dx - v.x) / v.w, 0.08, 0.92);
-    look.y = clamp((e.clientY - r.top - ldrag.dy - v.y) / v.h, 0.06, 0.94);
+    let x = clamp((e.clientX - r.left - ldrag.dx - v.x) / v.w, 0.08, 0.92);
+    let y = clamp((e.clientY - r.top - ldrag.dy - v.y) / v.h, 0.06, 0.94);
+    // snap to the middle of the video (across and up-down) when close to it
+    const SNAP = 14; // pixels
+    const sx = Math.abs(x - 0.5) * v.w < SNAP, sy = Math.abs(y - 0.5) * v.h < SNAP;
+    if (sx) x = 0.5;
+    if (sy) y = 0.5;
+    if ((sx && !ldrag.sx) || (sy && !ldrag.sy)) { if (navigator.vibrate) navigator.vibrate(8); }
+    ldrag.sx = sx; ldrag.sy = sy;
+    look.x = x; look.y = y;
     ldrag.moved = true;
     drawOverlay();
   });
-  const endLDrag = () => { if (!ldrag) return; if (ldrag.moved) { movedLyrics = true; saveLook(); } ldrag = null; };
+  const endLDrag = () => { if (!ldrag) return; if (ldrag.moved) { movedLyrics = true; saveLook(); } ldrag = null; drawOverlay(); };
   $('sWrap').addEventListener('pointerup', endLDrag);
   $('sWrap').addEventListener('pointercancel', endLDrag);
 
