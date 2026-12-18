@@ -1,9 +1,10 @@
 # Frameweave status
 
 ## Where I left off
-Find sharp on phone was using the slow mode (jumping through ~1,300 frames a minute, looks like 2x playback). Slow mode now checks ~5 frames a second and zooms in only around the best spots: under half the jumps, same sharp frames found. When slow mode is used, the result message ends with "slow scan: <reason>". Also: step slider opens with More; app reloads itself on update. Cache fw-v32. Pushed.
+Sound page: song picker, lyric looks, Edit mode, and now Listen (automatic lyrics with Whisper small on the device; model downloaded into memory each session, never stored). Tested on PC: a spoken test clip came back word-perfect with word times. The Frames | Sound switch is now one Weaver button right of Rotate (gold while in Sound). Not tested on iPhone. Not committed. Cache fw-v40.
 
 ## Next
-- On the phone: open the app twice, run Find sharp, and tell Claude the "slow scan: ..." reason it shows, so the fast mode can be fixed for phone videos.
+- Try Listen on the iPhone with a real song (it may run out of memory there; if so, try the base model).
+- Commit and push Sound mode.
 
 ## Notes

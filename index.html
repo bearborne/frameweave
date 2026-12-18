@@ -27,6 +27,7 @@
   <button class="btn" id="rotBtn" type="button" title="Rotate the video 90° (R). Shift+R turns the other way." aria-label="Rotate video" disabled>
     <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 8a6 6 0 1 1-6-6c1.68 0 3.29.67 4.49 1.83L14 5.33"/><path d="M14 2v3.33h-3.33"/></svg><span class="mono" id="rotDeg">0°</span><span class="kbd pc">R</span>
   </button>
+  <button class="btn weaver" id="weaverBtn" type="button" aria-pressed="false" title="Weaver: slow, reverb, song and lyrics"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2 10V6M5 12V4M8 14V2M11 12V4M14 10V6"/></svg>Weaver</button>
 </header>
 
 <main id="main">
@@ -139,6 +140,7 @@
 </main>
 
 <input type="file" id="fileInput" accept="video/*,.mov,.mp4,.m4v,.webm,.mkv" hidden>
+
 
 <dialog id="stepDialog">
   <form method="dialog" id="stepForm">

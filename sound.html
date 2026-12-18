@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- Privacy: Sound mode may talk to lrclib.net (lyrics search) and huggingface.co (the listening model, downloaded into memory, never stored). Your videos and songs never leave the device. The Frames page (index.html) stays fully offline. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://lrclib.net https://huggingface.co https://*.huggingface.co https://*.hf.co; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; worker-src 'self'; manifest-src 'self'; font-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#15111c">
+<meta name="apple-mobile-web-app-title" content="Frameweave">
+<meta name="referrer" content="no-referrer">
+<title>Frameweave · Sound</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body class="mode-sound">
+
+<header id="top">
+  <div class="logo"><i></i><span>Frameweave</span></div>
+  <div class="vsep pc"></div>
+  <button class="btn smode" id="sOpenBtn" type="button" title="Open a video">
+    <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M1.5 4.5v8h13v-7H7.5L6 3.5H1.5z"/></svg><span class="pc">Open video</span><span class="phone">Open</span>
+  </button>
+  <div class="file smode" id="sFileInfo"><b id="sFileName">No video</b><small class="mono" id="sFileMeta">Slow, reverb and lyrics</small></div>
+  <button class="btn weaver on" id="weaverBtn" type="button" aria-pressed="true" title="Back to Frames"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2 10V6M5 12V4M8 14V2M11 12V4M14 10V6"/></svg>Weaver</button>
+</header>
+
+<!-- Sound mode: slow + reverb + bass on a video, with lyrics that follow the song -->
+<main id="sound">
+  <section id="sStage">
+    <div id="sWrap">
+      <audio id="sSong" preload="auto"></audio>
+      <video id="sVideo" playsinline preload="auto" disablepictureinpicture disableremoteplayback></video>
+      <canvas id="sLyrCv"></canvas>
+      <button type="button" id="sEmpty">
+        <svg width="28" height="28" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M1.5 4.5v8h13v-7H7.5L6 3.5H1.5z"/></svg>
+        <b>Open a video</b>
+        <small>Slow it, add reverb, follow the lyrics</small>
+      </button>
+      <div id="sRec" hidden><i></i><span class="mono" id="sRecTime">0:00</span></div>
+      <div class="toast" id="sToast" role="status" aria-live="polite"></div>
+    </div>
+
+    <div id="sBar">
+      <div class="stime mono"><span id="sCur">0:00</span><input type="range" id="sSeek" min="0" max="1000" step="1" value="0" aria-label="Position"><span id="sDur">0:00</span></div>
+      <div class="songbox" id="songBox">
+        <button type="button" class="btn sm" id="songAdd" disabled>&#9835; Add a song</button>
+        <div class="songpick" id="songPick" hidden>
+          <div class="sphead"><span class="tag">Song</span><b id="songName"></b><span class="mono" id="songAt"></span><button type="button" class="link" id="songChange">Change</button><button type="button" class="link" id="songX" aria-label="Remove song">&times;</button></div>
+          <div class="wave" id="wave" title="Drag to pick the part of the song"><canvas id="waveCv"></canvas><div class="win" id="waveWin"></div><div class="whead" id="waveHead"></div></div>
+          <small class="songlyr" id="songLyric"></small>
+        </div>
+      </div>
+      <div class="sctl">
+        <button type="button" class="round big play" id="sPlay" aria-label="Play or pause" disabled>
+          <svg class="i-play" width="16" height="18" viewBox="0 0 16 18" fill="currentColor"><path d="M2 1l13 8-13 8z"/></svg>
+          <svg class="i-pause" width="16" height="18" viewBox="0 0 16 18" fill="currentColor"><rect x="2" y="1" width="4" height="16" rx="1"/><rect x="10" y="1" width="4" height="16" rx="1"/></svg>
+        </button>
+        <div class="fx">
+          <label class="fxrow"><span class="tag">Speed</span><span class="fxs"><input type="range" id="fxSpeed" min="0.5" max="1.5" step="0.01" value="1"><span class="ticks" id="speedTicks"></span></span><b class="mono" id="fxSpeedV">1.00×</b></label>
+          <label class="fxrow"><span class="tag">Reverb</span><span class="fxs"><input type="range" id="fxReverb" min="0" max="100" step="1" value="0"></span><b class="mono" id="fxReverbV">0%</b></label>
+          <label class="fxrow"><span class="tag">Bass</span><span class="fxs"><input type="range" id="fxBass" min="0" max="100" step="1" value="0"></span><b class="mono" id="fxBassV">0%</b></label>
+          <label class="fxrow" id="vidRow" hidden><span class="tag">Video</span><span class="fxs"><input type="range" id="fxVideo" min="0" max="100" step="1" value="0"></span><b class="mono" id="fxVideoV">0%</b></label>
+        </div>
+      </div>
+      <div class="srow">
+        <div class="seg range" id="presetSeg" role="group" aria-label="Presets">
+          <button type="button" data-p="normal">Normal</button><button type="button" data-p="slowed">Slowed</button><button type="button" data-p="reverb">Slowed + reverb</button>
+        </div>
+        <button type="button" class="btn sm save" id="sExport" disabled title="Play the video once with the effects and lyrics, and save it as a new video">Save video</button>
+      </div>
+    </div>
+  </section>
+
+  <aside id="lyr">
+    <div class="hd">
+      <span class="tag">Lyrics</span><span class="n mono" id="lyrCount"></span>
+      <span class="grow"></span>
+      <button type="button" class="btn sm" id="lyrAdd">Add lyrics</button>
+      <button type="button" class="btn sm" id="lyrEdit" hidden>Edit</button>
+      <button type="button" class="btn sm" id="lyrTap" disabled title="Play the song and tap each line as it starts">Tap sync</button>
+    </div>
+    <div class="lyrsync" id="lyrSync" hidden>
+      <span class="mono" id="lyrDelay">±0.0 s</span>
+      <button type="button" class="btn sm" id="lyrEarly" title="Lyrics show too early">Too early</button>
+      <button type="button" class="btn sm" id="lyrLate" title="Lyrics show too late">Too late</button>
+      <label class="chk"><input type="checkbox" id="lyrShow" checked> On video</label>
+    </div>
+    <div class="looks" id="looks" hidden>
+      <div class="lookrow" id="lookStyles">
+        <button type="button" class="lk lk-classic" data-look="classic">Classic</button><button type="button" class="lk lk-karaoke" data-look="karaoke"><b>Kara</b>oke</button><button type="button" class="lk lk-type" data-look="type">Typewriter</button><button type="button" class="lk lk-neon" data-look="neon">Neon</button><button type="button" class="lk lk-box" data-look="box">Box</button><button type="button" class="lk lk-pop" data-look="pop">Pop</button>
+      </div>
+      <div class="lookrow"><span class="cdots" id="lookColors"></span><span class="grow"></span>
+        <div class="seg range" id="lookSize" role="group" aria-label="Size"><button type="button" data-s="S">S</button><button type="button" data-s="M">M</button><button type="button" data-s="L">L</button></div>
+        <button type="button" class="link" id="lookPlace" title="Put the lyrics back to the bottom middle">Reset place</button>
+      </div>
+    </div>
+    <div class="asrbar" id="asrBar" hidden>
+      <div class="asrrow"><span id="asrText">Starting…</span><button type="button" class="link" id="asrStop">Stop</button></div>
+      <div class="pbar"><i id="asrFill"></i></div>
+    </div>
+    <div class="tapbar" id="tapBar" hidden>
+      <p id="tapLine"></p>
+      <div class="drow">
+        <button type="button" class="btn sm" id="tapUndo">Undo</button>
+        <button type="button" class="btn sm" id="tapDone">Done</button>
+        <button type="button" class="btn save" id="tapBtn">Tap <span class="kbd pc">Space</span></button>
+      </div>
+    </div>
+    <div class="lyrlist" id="lyrList"><p class="none">Add lyrics to see them follow the song. Paste plain lines or an LRC file with times.</p></div>
+  </aside>
+</main>
+
+<input type="file" id="sFileInput" accept="video/*,audio/*,.mov,.mp4,.m4v,.webm,.mkv,.mp3,.m4a,.wav" hidden>
+<input type="file" id="songInput" accept="audio/*,video/*,.mp3,.m4a,.wav,.aac,.ogg,.flac" hidden>
+<input type="file" id="lrcInput" accept=".lrc,.txt,text/plain" hidden>
+
+<dialog id="lyrDialog">
+  <form method="dialog" id="lyrForm">
+    <label for="lyrQ" class="tag">Search lyrics</label>
+    <div class="qrow"><input id="lyrQ" type="search" placeholder="Artist and song name" autocomplete="off"><button type="button" class="btn" id="lyrSearch">Search</button></div>
+    <small class="dhint">Searches lrclib.net. Only the words you type are sent.</small>
+    <div class="hits" id="lyrHits"></div>
+    <div class="listen">
+      <label for="asrLang" class="tag">Or let the app listen to the song</label>
+      <div class="qrow"><select id="asrLang" aria-label="Song language">
+        <option value="">Any language</option><option value="english">English</option><option value="turkish">Türkçe</option><option value="spanish">Español</option><option value="german">Deutsch</option><option value="french">Français</option><option value="italian">Italiano</option><option value="portuguese">Português</option>
+      </select><button type="button" class="btn save" id="asrGo">Listen</button></div>
+      <small class="dhint">Writes the words down on this device; the song is never sent anywhere. The 250 MB listening model is downloaded each time the app is opened and nothing is kept after you close it. Fix any word with Edit afterwards.</small>
+    </div>
+    <label for="lyrText" class="tag">Or paste lyrics</label>
+    <small class="dhint">One line per row. Lines with times like <span class="mono">[01:23.45]</span> (LRC) follow the song right away. Plain lines: use Tap sync after.</small>
+    <textarea id="lyrText" rows="10" spellcheck="false"></textarea>
+    <div class="drow"><button type="button" class="btn" id="lyrFile">Load .lrc file</button><span class="grow"></span><button type="button" class="btn" id="lyrCancel">Cancel</button><button type="submit" class="btn save" id="lyrOk">Use</button></div>
+  </form>
+</dialog>
+
+<script src="sound.js"></script>
+</body>
+</html>

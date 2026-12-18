@@ -1690,6 +1690,14 @@ window.addEventListener('error', (e) => {
 window.addEventListener('unhandledrejection', (e) => { console.error(e.reason); });
 window.addEventListener('pagehide', stopHold);
 
+// ---------- Sound mode lives on its own page (sound.html) ----------
+// It is the only page allowed online (lyrics search). Leaving this page means this page
+// is gone; coming back loads it fresh, still with no network at all.
+$('weaverBtn').addEventListener('click', () => {
+  stopHold(); stopScan();
+  location.href = 'sound.html';
+});
+
 // ---------- start ----------
 setStep(Number(load('fw.step')) || 1, false);
 setFmt(load('fw.fmt') || 'png', false);

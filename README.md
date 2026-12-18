@@ -4,6 +4,8 @@ Grab still pictures from videos, frame by frame. Works in Chrome on a PC and on 
 
 **Everything stays on your device.** There is no server, no tracking and no outside code. The page's security policy blocks all network connections, and the app works offline after the first visit.
 
+**Sound mode** (the **Weaver** button) is a separate page, `sound.html`, and the only part allowed online: lyrics search on lrclib.net, and the listening model from huggingface.co. Your videos and songs never leave the device. Switching back to Frames loads the fully offline page fresh.
+
 ## Using it
 
 | | iPhone | PC |
@@ -32,6 +34,20 @@ Grab still pictures from videos, frame by frame. Works in Chrome on a PC and on 
 - How sharpness is measured: each frame is shrunk, made grey, and every pixel is compared with its neighbours. Crisp edges score high, motion blur scores low. Scores are only compared between nearby frames of the same shot.
 - **Captures are kept on this device** (in the browser's own storage) until you delete them. If the page reloads or iPhone closes the app, a banner offers **Restore** or **Discard** next time. Restored captures can be saved right away; tapping one jumps to its frame once you reopen the same video. On PC, closing the tab with unsaved captures asks first.
 - File names look like `beach_trip_00-01-23_f2502.png` (video name, time, frame number). The first frame is frame 0.
+
+## Sound mode
+
+| | |
+|---|---|
+| Song over the video | **♪ Add a song**, then drag the gold box on the waveform to pick the part (or tap a lyric line) |
+| Effects | Speed (pitch follows), Reverb, Bass, presets; **Video** = the video's own sound |
+| Lyrics | **Add lyrics**: search lrclib.net, paste, load an .lrc file, or **Listen** (the app writes the words down) |
+| Fix lyrics | **Edit**: change words, tap a time to set it to now, ‹ › to nudge, × to delete, + Line |
+| Timing | **Tap sync**, **Too early / Too late** |
+| Looks | Classic, Karaoke, Typewriter, Neon, Box, Pop; colours; S / M / L; drag the lyrics on the video |
+| Save | **Save video** plays it once and records the result (MP4 where the browser can) |
+
+**Listen** uses Whisper small (`onnx-community/whisper-small_timestamped`, about 250 MB) running in the browser (`asr.worker.js`, library files in `vendor/`). The model is kept in memory only: nothing is stored, so it is downloaded again each time the app is opened.
 
 ## Files
 
