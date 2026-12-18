@@ -1,9 +1,9 @@
 # Frameweave status
 
 ## Where I left off
-Fixed sound/lyrics falling out of step after typing in Edit then moving the bar (iPhone): audio wakes from "interrupted", keyboard closes on drag, song lines up once when you let go. PC checked; iPhone not yet. Pushed. Cache fw-v46.
+Video picture and its own sound drifted apart on iPhone (even on plain Play). Now on iPhone each start, and each audio-engine wake-up, seeks the video to where it already is so iPhone lines them up. PC checked; iPhone not yet. Pushed. Cache fw-v47.
 
 ## Next
-- On iPhone: type in Edit, move the bar, check sound and lyrics stay together. Then try Listen with a real song.
+- On iPhone: press play/pause a few times and check picture and sound match. If not, next idea: let the video play its own sound directly when no effects are on.
 
 ## Notes

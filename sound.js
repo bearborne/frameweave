@@ -311,6 +311,7 @@
       conv.connect(wet).connect(limiter); // reverb input is plugged in only while reverb > 0
       limiter.connect(ctx.destination);
       g = { vSrc, sSrc, vGain, sub, shelf, pre, dry, wet, conv, limiter, revOn: false, revOffTimer: null };
+      ctx.addEventListener('statechange', onAudioState);
       route();
       applyFx();
     } catch (e) {
@@ -435,6 +436,26 @@
   function wakeAudio() {
     if (ctx && ctx.state !== 'running' && ctx.state !== 'closed') ctx.resume().catch(() => {});
   }
+  // iPhone: the video's picture and its own sound (which runs through the audio engine
+  // for slow/reverb/bass) can start apart, e.g. when the engine wakes a moment after
+  // the picture starts moving. Seeking the video to where it already is makes iPhone
+  // line the two up again; the song follows through 'seeked'.
+  const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  let realignTimer = 0, realignedAt = 0;
+  function realign(wait) {
+    clearTimeout(realignTimer);
+    realignTimer = setTimeout(() => {
+      if (sv.paused || sv.seeking || dragging || SND.rec || tap.on) return;
+      if (ctx && ctx.state !== 'running') return; // done again once the engine is running
+      realignedAt = performance.now();
+      sv.currentTime = sv.currentTime;
+    }, wait);
+  }
+  function onAudioState() {
+    if (sv.paused) return;
+    if (ctx.state === 'running') realign(60); // the engine came back: line the sound up again
+    else wakeAudio();
+  }
   function togglePlaySound() {
     if (!SND.ready) return;
     ensureGraph();
@@ -450,13 +471,18 @@
   }
   $('sPlay').addEventListener('click', togglePlaySound);
   sv.addEventListener('click', () => { if (movedLyrics) { movedLyrics = false; return; } togglePlaySound(); });
+  sv.addEventListener('playing', () => {
+    // after every start on iPhone (and after an engine wake-up), line picture and sound up once
+    if (performance.now() - realignedAt < 1500) return; // this start came from our own line-up
+    if (isIOS) realign(120);
+  });
   sv.addEventListener('play', () => {
     body.classList.add('playing-s');
     wakeAudio();
     if (hasSong() && song.paused) { syncSong(); song.play().catch(() => {}); }
     requestAnimationFrame(loop);
   });
-  sv.addEventListener('pause', () => { body.classList.remove('playing-s'); if (!tap.on) song.pause(); paintTime(); });
+  sv.addEventListener('pause', () => { clearTimeout(realignTimer); body.classList.remove('playing-s'); if (!tap.on) song.pause(); paintTime(); });
   sv.addEventListener('seeked', () => { if (hasSong() && !tap.on && !dragging) syncSong(); paintTime(); });
   sv.addEventListener('ended', () => { if (!tap.on) song.pause(); });
   song.addEventListener('play', () => requestAnimationFrame(loop));
