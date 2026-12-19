@@ -1,7 +1,7 @@
 # Frameweave status
 
 ## Where I left off
-Listen on PC now has a quality picker: Fast (base, 80 MB) or Better (small, 250 MB). Phones still use base only. Pushed. Cache fw-v55.
+App icon shrunk: outer ring now 77% of the icon width (inside the 80% safe zone for Android/iOS masks). PNGs rebuilt, cache fw-v56. Pushed.
 
 ## Next
 - On PC: try Listen with Better on a real song.
