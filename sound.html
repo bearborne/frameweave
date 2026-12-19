@@ -128,8 +128,10 @@
       <label for="asrLang" class="tag">Or let the app listen to the song</label>
       <div class="qrow"><select id="asrLang" aria-label="Song language">
         <option value="">Any language</option><option value="english">English</option><option value="turkish">Türkçe</option><option value="spanish">Español</option><option value="german">Deutsch</option><option value="french">Français</option><option value="italian">Italiano</option><option value="portuguese">Português</option>
+      </select><select id="asrModel" aria-label="Listening quality" hidden>
+        <option value="base">Fast (80 MB)</option><option value="small">Better (250 MB)</option>
       </select><button type="button" class="btn save" id="asrGo">Listen</button></div>
-      <small class="dhint">Writes the words down on this device; the song is never sent anywhere. The 80 MB listening model is downloaded the first time only and kept on this device. Fix any word with Edit afterwards.</small>
+      <small class="dhint">Writes the words down on this device; the song is never sent anywhere. The <span id="asrSize">80 MB</span> listening model is downloaded the first time only and kept on this device. Fix any word with Edit afterwards.</small>
     </div>
     <label for="lyrText" class="tag">Or paste lyrics</label>
     <small class="dhint">One line per row. Lines with times like <span class="mono">[01:23.45]</span> (LRC) follow the song right away. Plain lines: use Tap sync after.</small>

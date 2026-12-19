@@ -5,11 +5,21 @@
 // The song itself never leaves this device: only the model files are downloaded.
 'use strict';
 
-// base (about 80 MB): small (250 MB) ran out of memory on the iPhone
-const MODEL = 'onnx-community/whisper-base_timestamped';
-let asr = null, loading = null;
+// base (about 80 MB) for phones: small (250 MB) ran out of memory on the iPhone.
+// PC can pick small for better words.
+const MODELS = {
+  base: 'onnx-community/whisper-base_timestamped',
+  small: 'onnx-community/whisper-small_timestamped',
+};
+let asr = null, loading = null, which = null;
 
 async function getAsr(m) {
+  const want = MODELS[m.model] ? m.model : 'base';
+  if (which !== want) { // a different model was picked: drop the old one
+    if (asr && asr.dispose) { try { await asr.dispose(); } catch (e) { /* ignore */ } }
+    asr = null; loading = null; which = want;
+  }
+  const MODEL = MODELS[want];
   if (asr) return asr;
   if (!loading) loading = (async () => {
     // a fresh copy of the library each session, never a stored one

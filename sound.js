@@ -828,11 +828,23 @@
   const BUST = Date.now().toString(36);
   // ask the browser not to clear the kept model when space runs low
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { /* ignore */ }
-  // the bigger model from an earlier version (too much for iPhone memory): free its space
-  try {
-    if (window.caches) caches.open('transformers-cache').then((c) => c.keys().then((ks) =>
-      ks.forEach((r) => { if (r.url.includes('whisper-small')) c.delete(r); })));
-  } catch (e) { /* ignore */ }
+  // PC (a mouse, not a phone or tablet) can pick the bigger, better model;
+  // phones keep the small one (the bigger one ran out of memory on the iPhone)
+  const asrPC = !isIOS && !/Android|Mobi/i.test(navigator.userAgent) && matchMedia('(pointer: fine)').matches;
+  const asrModel = () => (asrPC && $('asrModel').value === 'small' ? 'small' : 'base');
+  if (asrPC) {
+    $('asrModel').hidden = false;
+    $('asrModel').value = load('fw.asrModel') === 'small' ? 'small' : 'base';
+    const size = () => { $('asrSize').textContent = asrModel() === 'small' ? '250 MB' : '80 MB'; };
+    size();
+    $('asrModel').addEventListener('change', () => { store('fw.asrModel', asrModel()); size(); });
+  } else {
+    // the bigger model from an earlier version (too much for iPhone memory): free its space
+    try {
+      if (window.caches) caches.open('transformers-cache').then((c) => c.keys().then((ks) =>
+        ks.forEach((r) => { if (r.url.includes('whisper-small')) c.delete(r); })));
+    } catch (e) { /* ignore */ }
+  }
   function wasmPaths() {
     const ua = navigator.userAgent;
     const oldSafari = !navigator.gpu && /Safari/.test(ua) && !/Chrome|CriOS|FxiOS|Android/.test(ua);
@@ -936,7 +948,7 @@
       asrW = null;
     };
     asrUI('Starting…', 0);
-    asrW.postMessage({ type: 'run', audio, lang: $('asrLang').value || null, paths: wasmPaths(), bust: BUST }, [audio.buffer]);
+    asrW.postMessage({ type: 'run', audio, lang: $('asrLang').value || null, model: asrModel(), paths: wasmPaths(), bust: BUST }, [audio.buffer]);
   }
   $('asrGo').addEventListener('click', listen);
   // Stop ends the listening; a fully downloaded model stays kept
